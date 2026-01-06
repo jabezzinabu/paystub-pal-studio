@@ -3,17 +3,17 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/hooks/useCompany";
 import { useEmployees, useUpdateEmployee } from "@/hooks/useEmployees";
-import { useYtdImports, useCreateYtdImport, useUpdateYtdImport } from "@/hooks/useImportPaystubs";
+import { useYtdImports, useCreateYtdImport, useUpdateYtdImport, useDeleteYtdImport } from "@/hooks/useImportPaystubs";
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { YtdEntryForm } from "@/components/YtdEntryForm";
 import { EmployeeEditForm } from "@/components/EmployeeEditForm";
-import { ArrowLeft, Plus, DollarSign, User, Calendar, Building, Pencil } from "lucide-react";
+import { ArrowLeft, Plus, DollarSign, User, Calendar, Building, Pencil, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 
@@ -26,12 +26,14 @@ export default function EmployeeDetail() {
   const { data: ytdImports, isLoading: ytdLoading } = useYtdImports(id);
   const createYtdImport = useCreateYtdImport();
   const updateYtdImport = useUpdateYtdImport();
+  const deleteYtdImport = useDeleteYtdImport();
   const updateEmployee = useUpdateEmployee();
   const { toast } = useToast();
   
   const [showYtdForm, setShowYtdForm] = useState(false);
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
   const [editingYtdRecord, setEditingYtdRecord] = useState<string | null>(null);
+  const [deletingYtdRecord, setDeletingYtdRecord] = useState<string | null>(null);
 
   // Auth redirect
   if (!authLoading && !user) {
@@ -103,6 +105,18 @@ export default function EmployeeDetail() {
     });
     setEditingYtdRecord(null);
     toast({ title: 'YTD record updated', description: 'The changes have been saved.' });
+  };
+
+  const handleYtdDelete = async () => {
+    if (!deletingYtdRecord) return;
+    
+    try {
+      await deleteYtdImport.mutateAsync(deletingYtdRecord);
+      setDeletingYtdRecord(null);
+      toast({ title: 'YTD record deleted', description: 'The import has been removed.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error deleting record', description: error.message });
+    }
   };
 
   const handleEmployeeUpdate = async (data: any) => {
@@ -407,9 +421,19 @@ export default function EmployeeDetail() {
                             {record.notes || '--'}
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button variant="ghost" size="sm" onClick={() => setEditingYtdRecord(record.id)}>
-                              <Pencil className="h-4 w-4" />
-                            </Button>
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="sm" onClick={() => setEditingYtdRecord(record.id)}>
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                onClick={() => setDeletingYtdRecord(record.id)}
+                                className="text-destructive hover:text-destructive"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -420,6 +444,30 @@ export default function EmployeeDetail() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Delete Confirmation Dialog */}
+            <Dialog open={!!deletingYtdRecord} onOpenChange={(open) => !open && setDeletingYtdRecord(null)}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Delete YTD Import</DialogTitle>
+                  <DialogDescription>
+                    Are you sure you want to delete this YTD import record? This action cannot be undone.
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setDeletingYtdRecord(null)}>
+                    Cancel
+                  </Button>
+                  <Button 
+                    variant="destructive" 
+                    onClick={handleYtdDelete}
+                    disabled={deleteYtdImport.isPending}
+                  >
+                    {deleteYtdImport.isPending ? 'Deleting...' : 'Delete'}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </TabsContent>
         </Tabs>
       </div>

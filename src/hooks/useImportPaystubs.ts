@@ -217,6 +217,25 @@ export function useUpdateYtdImport() {
   });
 }
 
+export function useDeleteYtdImport() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('employee_ytd_imports')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['ytd-imports'] });
+      queryClient.invalidateQueries({ queryKey: ['employees-ytd-summary'] });
+    },
+  });
+}
+
 export function useBulkImport() {
   const queryClient = useQueryClient();
   const { data: company } = useCompany();
