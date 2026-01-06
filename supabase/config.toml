@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.generate-zip]
 verify_jwt = false
+
+[functions.internal-setup]
+verify_jwt = false
