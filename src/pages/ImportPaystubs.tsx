@@ -1,9 +1,9 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { useCompany } from '@/hooks/useCompany';
 import { useEmployees } from '@/hooks/useEmployees';
-import { useParsePdf, useBulkImport, type ExtractedEmployee, type ParsedPdfResult } from '@/hooks/useImportPaystubs';
+import { useParsePdf, useBulkImport, useYtdImports, type ExtractedEmployee, type ParsedPdfResult, type ImportMode } from '@/hooks/useImportPaystubs';
 import { NavLink } from '@/components/NavLink';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,8 +11,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ImportReviewTable } from '@/components/ImportReviewTable';
 import { useToast } from '@/hooks/use-toast';
-import { Upload, FileText, Loader2, CheckCircle, ArrowLeft, ArrowRight, AlertCircle } from 'lucide-react';
+import { Upload, FileText, Loader2, CheckCircle, ArrowLeft, ArrowRight, AlertCircle, Calculator, FileSpreadsheet } from 'lucide-react';
 import { format } from 'date-fns';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { supabase } from '@/integrations/supabase/client';
 
 type Step = 'upload' | 'processing' | 'review' | 'confirm' | 'complete';
 
@@ -31,10 +33,11 @@ export default function ImportPaystubs() {
   const [employees, setEmployees] = useState<ExtractedEmployee[]>([]);
   const [importDate, setImportDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [importResults, setImportResults] = useState<{ created: number; updated: number; ytdImported: number; errors: string[] } | null>(null);
+  const [importMode, setImportMode] = useState<ImportMode>('ytd');
 
-  // Auto-match extracted employees to existing employees by name
-  const autoMatchEmployees = (extracted: ExtractedEmployee[]): ExtractedEmployee[] => {
-    return extracted.map(emp => {
+  // Auto-match extracted employees to existing employees and fetch their latest YTD
+  const autoMatchEmployees = async (extracted: ExtractedEmployee[]): Promise<ExtractedEmployee[]> => {
+    const matched = await Promise.all(extracted.map(async emp => {
       // Try to find exact match by first + last name (case-insensitive)
       const match = existingEmployees.find(existing => 
         existing.first_name.toLowerCase() === emp.first_name.toLowerCase() &&
@@ -46,11 +49,42 @@ export default function ImportPaystubs() {
         existing.employee_id_number === emp.employee_id_number
       ) : null;
 
+      const matchedId = match?.id || idMatch?.id;
+      let existingYtd = undefined;
+
+      // If matched and we have a company, fetch the latest YTD record
+      if (matchedId && company) {
+        const { data: latestYtd } = await supabase
+          .from('employee_ytd_imports')
+          .select('ytd_gross_pay, ytd_federal_tax, ytd_state_tax, ytd_local_tax, ytd_social_security, ytd_medicare, ytd_other_deductions, ytd_net_pay')
+          .eq('employee_id', matchedId)
+          .eq('company_id', company.id)
+          .order('import_date', { ascending: false })
+          .limit(1)
+          .single();
+
+        if (latestYtd) {
+          existingYtd = {
+            ytd_gross_pay: latestYtd.ytd_gross_pay || 0,
+            ytd_federal_tax: latestYtd.ytd_federal_tax || 0,
+            ytd_state_tax: latestYtd.ytd_state_tax || 0,
+            ytd_local_tax: latestYtd.ytd_local_tax || 0,
+            ytd_social_security: latestYtd.ytd_social_security || 0,
+            ytd_medicare: latestYtd.ytd_medicare || 0,
+            ytd_other_deductions: latestYtd.ytd_other_deductions || 0,
+            ytd_net_pay: latestYtd.ytd_net_pay || 0,
+          };
+        }
+      }
+
       return {
         ...emp,
-        matched_employee_id: match?.id || idMatch?.id || undefined,
+        matched_employee_id: matchedId,
+        existing_ytd: existingYtd,
       };
-    });
+    }));
+
+    return matched;
   };
 
   const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -69,8 +103,15 @@ export default function ImportPaystubs() {
       const result = await parsePdf(file);
       setExtractedData(result);
       
-      // Auto-match employees by name
-      const matched = autoMatchEmployees(result.employees);
+      // Auto-detect import mode based on document
+      if (result.source_info.has_ytd_data && !result.source_info.has_current_period_data) {
+        setImportMode('ytd');
+      } else if (result.source_info.has_current_period_data && !result.source_info.has_ytd_data) {
+        setImportMode('period');
+      }
+      
+      // Auto-match employees by name and fetch existing YTD
+      const matched = await autoMatchEmployees(result.employees);
       const matchedCount = matched.filter(e => e.matched_employee_id).length;
       
       setEmployees(matched);
@@ -120,6 +161,7 @@ export default function ImportPaystubs() {
         employees,
         importDate,
         sourceDocument: fileName,
+        importMode,
       });
 
       setImportResults(results);
@@ -231,7 +273,55 @@ export default function ImportPaystubs() {
                 Review and edit the extracted data. Match employees to existing records or create new ones.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-6">
+              {/* Import Mode Selector */}
+              <div className="bg-muted/50 rounded-lg p-4">
+                <Label className="text-base font-medium mb-3 block">Import Mode</Label>
+                <RadioGroup
+                  value={importMode}
+                  onValueChange={(v) => setImportMode(v as ImportMode)}
+                  className="grid gap-4 md:grid-cols-2"
+                >
+                  <div className="flex items-start space-x-3">
+                    <RadioGroupItem value="ytd" id="ytd-mode" className="mt-1" />
+                    <div className="grid gap-1">
+                      <Label htmlFor="ytd-mode" className="font-medium flex items-center gap-2 cursor-pointer">
+                        <FileSpreadsheet className="w-4 h-4" />
+                        YTD Report
+                      </Label>
+                      <p className="text-sm text-muted-foreground">
+                        PDF contains year-to-date totals. Values will be imported directly as YTD.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-start space-x-3">
+                    <RadioGroupItem value="period" id="period-mode" className="mt-1" />
+                    <div className="grid gap-1">
+                      <Label htmlFor="period-mode" className="font-medium flex items-center gap-2 cursor-pointer">
+                        <Calculator className="w-4 h-4" />
+                        Period Report
+                      </Label>
+                      <p className="text-sm text-muted-foreground">
+                        PDF contains current period amounts. Values will be added to existing YTD.
+                      </p>
+                    </div>
+                  </div>
+                </RadioGroup>
+                
+                {importMode === 'period' && (
+                  <div className="mt-4 p-3 bg-primary/10 rounded-md">
+                    <p className="text-sm">
+                      <strong>Period Mode:</strong> Current period amounts from this report will be added to each employee's existing YTD totals.
+                      {employees.filter(e => e.matched_employee_id && !e.existing_ytd).length > 0 && (
+                        <span className="text-yellow-600 block mt-1">
+                          ⚠️ {employees.filter(e => e.matched_employee_id && !e.existing_ytd).length} employee(s) have no existing YTD records - they will start from $0.
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                )}
+              </div>
+
               <ImportReviewTable
                 employees={employees}
                 existingEmployees={existingEmployees}

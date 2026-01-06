@@ -17,6 +17,16 @@ export interface ExtractedEmployee {
   job_title: string | null;
   pay_rate: number | null;
   pay_frequency: 'weekly' | 'bi-weekly' | 'semi-monthly' | 'monthly' | null;
+  // Current period values
+  current_gross_pay: number;
+  current_federal_tax: number;
+  current_state_tax: number;
+  current_local_tax: number;
+  current_social_security: number;
+  current_medicare: number;
+  current_other_deductions: number;
+  current_net_pay: number;
+  // YTD values
   ytd_gross_pay: number;
   ytd_federal_tax: number;
   ytd_state_tax: number;
@@ -28,6 +38,16 @@ export interface ExtractedEmployee {
   confidence: number;
   // UI state
   matched_employee_id?: string;
+  existing_ytd?: {
+    ytd_gross_pay: number;
+    ytd_federal_tax: number;
+    ytd_state_tax: number;
+    ytd_local_tax: number;
+    ytd_social_security: number;
+    ytd_medicare: number;
+    ytd_other_deductions: number;
+    ytd_net_pay: number;
+  };
   adjustments?: {
     field: string;
     amount: number;
@@ -39,10 +59,16 @@ export interface ParsedPdfResult {
   employees: ExtractedEmployee[];
   source_info: {
     payroll_provider: string;
+    pay_period_start: string | null;
     pay_period_end: string | null;
     total_pages_processed: number;
+    document_type: string;
+    has_ytd_data: boolean;
+    has_current_period_data: boolean;
   };
 }
+
+export type ImportMode = 'ytd' | 'period';
 
 export function useParsePdf() {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -183,6 +209,7 @@ export function useBulkImport() {
       employees: ExtractedEmployee[];
       importDate: string;
       sourceDocument: string;
+      importMode: ImportMode;
     }) => {
       if (!company) throw new Error('No company found');
 
@@ -249,16 +276,50 @@ export function useBulkImport() {
             results.updated++;
           }
 
-          // Calculate adjusted YTD values - ensure all values are numbers, default to 0
-          let ytdGrossPay = Number(emp.ytd_gross_pay) || 0;
-          let ytdFederalTax = Number(emp.ytd_federal_tax) || 0;
-          let ytdStateTax = Number(emp.ytd_state_tax) || 0;
-          let ytdLocalTax = Number(emp.ytd_local_tax) || 0;
-          let ytdSocialSecurity = Number(emp.ytd_social_security) || 0;
-          let ytdMedicare = Number(emp.ytd_medicare) || 0;
-          let ytdOtherDeductions = Number(emp.ytd_other_deductions) || 0;
-          let ytdNetPay = Number(emp.ytd_net_pay) || 0;
+          // Calculate final YTD values based on import mode
+          let ytdGrossPay: number;
+          let ytdFederalTax: number;
+          let ytdStateTax: number;
+          let ytdLocalTax: number;
+          let ytdSocialSecurity: number;
+          let ytdMedicare: number;
+          let ytdOtherDeductions: number;
+          let ytdNetPay: number;
 
+          if (data.importMode === 'period') {
+            // Period mode: Add current period values to existing YTD
+            const existingYtd = emp.existing_ytd || {
+              ytd_gross_pay: 0,
+              ytd_federal_tax: 0,
+              ytd_state_tax: 0,
+              ytd_local_tax: 0,
+              ytd_social_security: 0,
+              ytd_medicare: 0,
+              ytd_other_deductions: 0,
+              ytd_net_pay: 0,
+            };
+
+            ytdGrossPay = existingYtd.ytd_gross_pay + (Number(emp.current_gross_pay) || 0);
+            ytdFederalTax = existingYtd.ytd_federal_tax + (Number(emp.current_federal_tax) || 0);
+            ytdStateTax = existingYtd.ytd_state_tax + (Number(emp.current_state_tax) || 0);
+            ytdLocalTax = existingYtd.ytd_local_tax + (Number(emp.current_local_tax) || 0);
+            ytdSocialSecurity = existingYtd.ytd_social_security + (Number(emp.current_social_security) || 0);
+            ytdMedicare = existingYtd.ytd_medicare + (Number(emp.current_medicare) || 0);
+            ytdOtherDeductions = existingYtd.ytd_other_deductions + (Number(emp.current_other_deductions) || 0);
+            ytdNetPay = existingYtd.ytd_net_pay + (Number(emp.current_net_pay) || 0);
+          } else {
+            // YTD mode: Use the YTD values directly from the PDF
+            ytdGrossPay = Number(emp.ytd_gross_pay) || 0;
+            ytdFederalTax = Number(emp.ytd_federal_tax) || 0;
+            ytdStateTax = Number(emp.ytd_state_tax) || 0;
+            ytdLocalTax = Number(emp.ytd_local_tax) || 0;
+            ytdSocialSecurity = Number(emp.ytd_social_security) || 0;
+            ytdMedicare = Number(emp.ytd_medicare) || 0;
+            ytdOtherDeductions = Number(emp.ytd_other_deductions) || 0;
+            ytdNetPay = Number(emp.ytd_net_pay) || 0;
+          }
+
+          // Apply adjustments
           if (emp.adjustments) {
             for (const adj of emp.adjustments) {
               const amount = Number(adj.amount) || 0;
@@ -292,6 +353,7 @@ export function useBulkImport() {
               ytd_other_deductions: ytdOtherDeductions,
               ytd_net_pay: ytdNetPay,
               adjustments: emp.adjustments || [],
+              notes: data.importMode === 'period' ? 'Calculated by adding current period to previous YTD' : undefined,
             });
 
           if (ytdError) throw ytdError;

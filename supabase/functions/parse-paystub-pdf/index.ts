@@ -42,42 +42,53 @@ IMPORTANT: You are analyzing documents from payroll systems like ADP, Paychex, G
 These documents may be:
 1. Individual paystubs showing one employee's pay details
 2. Payroll Preview/Register reports showing MULTIPLE employees in a TABLE format
-3. Summary reports with columns for employee names and their YTD totals
+3. Summary reports with columns for employee names and their totals
+4. Current period payroll reports showing just the current pay period amounts
+
+DOCUMENT TYPE DETECTION:
+- If the document has BOTH "Current" and "YTD" columns, extract BOTH sets of values
+- If the document only has current period values (no YTD), mark has_ytd_data as false
+- Payroll registers/previews often show current period amounts that need to be ADDED to existing YTD
 
 For TABULAR/SPREADSHEET style reports (like ADP PayrollPreview):
-- Look for table headers like "Employee", "Name", "YTD Gross", "YTD Fed Tax", etc.
+- Look for table headers like "Employee", "Name", "Current", "YTD", "Gross", "Fed Tax", etc.
 - Each ROW typically represents ONE employee
-- YTD columns contain cumulative year-to-date values
 - Extract data from EVERY row in the table
 
-For INDIVIDUAL paystubs:
-- Extract the single employee's information
-- Look for "YTD" or "Year-to-Date" sections, usually on the right side or bottom
-
-CRITICAL YTD EXTRACTION RULES:
-- YTD values are CUMULATIVE totals for the year, NOT current period amounts
-- Look for labels containing "YTD", "Year-to-Date", "Y-T-D", or columns with YTD headers
-- YTD Gross Pay is typically the largest number (often $10,000+)
-- YTD values should be significantly larger than current period values
-- If you see columns like "Current" and "YTD", extract from the YTD column
-- Common YTD fields: Gross, Federal Tax/FIT, State Tax/SIT, Social Security/OASDI, Medicare, Net Pay
+EXTRACTION RULES:
+1. CURRENT PERIOD values: The amounts for THIS pay period only (labeled "Current", "This Period", etc.)
+2. YTD values: CUMULATIVE totals for the year (labeled "YTD", "Year-to-Date", "Y-T-D")
+3. If only one set of values exists without clear labels, determine if they are YTD (typically larger, $10,000+) or current period (typically smaller, $500-5000)
 
 Return a JSON array of ALL employees found. For each employee extract:
 - first_name, last_name (REQUIRED - split full names if needed)
 - employee_id_number (employee ID, badge number, etc.)
-- ssn_last_four (last 4 of SSN if visible, often shown as XXX-XX-1234)
+- ssn_last_four (last 4 of SSN if visible)
 - address_line1, address_line2, city, state, zip_code
 - department, job_title
 - pay_rate (hourly rate or salary)
 - pay_frequency (weekly, bi-weekly, semi-monthly, monthly)
-- ytd_gross_pay (CRITICAL: total gross earnings year-to-date)
-- ytd_federal_tax (CRITICAL: total federal income tax withheld YTD)
-- ytd_state_tax (total state tax withheld YTD)
-- ytd_local_tax (local/city tax YTD, if applicable)
-- ytd_social_security (FICA SS YTD, typically 6.2% of gross up to limit)
-- ytd_medicare (FICA Medicare YTD, typically 1.45% of gross)
-- ytd_other_deductions (sum of 401k, insurance, other deductions YTD)
-- ytd_net_pay (take-home pay YTD)
+
+CURRENT PERIOD VALUES (amounts for THIS pay period):
+- current_gross_pay
+- current_federal_tax
+- current_state_tax
+- current_local_tax
+- current_social_security
+- current_medicare
+- current_other_deductions
+- current_net_pay
+
+YTD VALUES (cumulative year-to-date):
+- ytd_gross_pay
+- ytd_federal_tax
+- ytd_state_tax
+- ytd_local_tax
+- ytd_social_security
+- ytd_medicare
+- ytd_other_deductions
+- ytd_net_pay
+
 - confidence (0-1, how confident you are in the extraction)
 
 Return ONLY valid JSON in this exact format:
@@ -97,6 +108,14 @@ Return ONLY valid JSON in this exact format:
       "job_title": "string or null",
       "pay_rate": number or null,
       "pay_frequency": "weekly" | "bi-weekly" | "semi-monthly" | "monthly" | null,
+      "current_gross_pay": number,
+      "current_federal_tax": number,
+      "current_state_tax": number,
+      "current_local_tax": number,
+      "current_social_security": number,
+      "current_medicare": number,
+      "current_other_deductions": number,
+      "current_net_pay": number,
       "ytd_gross_pay": number,
       "ytd_federal_tax": number,
       "ytd_state_tax": number,
@@ -110,14 +129,17 @@ Return ONLY valid JSON in this exact format:
   ],
   "source_info": {
     "payroll_provider": "ADP" | "Paychex" | "Gusto" | "QuickBooks" | "unknown",
+    "pay_period_start": "YYYY-MM-DD or null",
     "pay_period_end": "YYYY-MM-DD or null",
     "total_pages_processed": number,
-    "document_type": "paystub" | "payroll_register" | "payroll_preview" | "unknown"
+    "document_type": "paystub" | "payroll_register" | "payroll_preview" | "period_report" | "unknown",
+    "has_ytd_data": boolean,
+    "has_current_period_data": boolean
   },
-  "extraction_notes": "Any notes about the extraction, e.g., 'YTD columns found in table header'"
+  "extraction_notes": "Any notes about the extraction"
 }
 
-If a YTD value cannot be found, use 0 (zero), NOT null. All YTD fields must be numbers.`;
+If a value cannot be found, use 0 (zero), NOT null. All numeric fields must be numbers.`;
 
     // Use Gemini 2.5 Pro for best document understanding
     const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
@@ -203,18 +225,28 @@ File name: ${fileName || 'document.pdf'}`
         console.log('Extraction notes:', parsedData.extraction_notes);
       }
       
-      // Log YTD values for each employee for debugging
+      // Log values for each employee for debugging
       parsedData.employees?.forEach((emp: any, i: number) => {
         console.log(`Employee ${i + 1}: ${emp.first_name} ${emp.last_name}`);
-        console.log(`  YTD Gross: ${emp.ytd_gross_pay}, YTD Fed Tax: ${emp.ytd_federal_tax}, YTD State: ${emp.ytd_state_tax}`);
-        console.log(`  YTD SS: ${emp.ytd_social_security}, YTD Medicare: ${emp.ytd_medicare}, YTD Net: ${emp.ytd_net_pay}`);
+        console.log(`  Current: Gross=${emp.current_gross_pay}, Fed=${emp.current_federal_tax}, State=${emp.current_state_tax}`);
+        console.log(`  YTD: Gross=${emp.ytd_gross_pay}, Fed=${emp.ytd_federal_tax}, State=${emp.ytd_state_tax}`);
         console.log(`  Confidence: ${emp.confidence}`);
       });
       
-      // Ensure all YTD values are numbers (not null/undefined)
+      // Ensure all numeric values are numbers (not null/undefined)
       if (parsedData.employees) {
         parsedData.employees = parsedData.employees.map((emp: any) => ({
           ...emp,
+          // Current period values
+          current_gross_pay: Number(emp.current_gross_pay) || 0,
+          current_federal_tax: Number(emp.current_federal_tax) || 0,
+          current_state_tax: Number(emp.current_state_tax) || 0,
+          current_local_tax: Number(emp.current_local_tax) || 0,
+          current_social_security: Number(emp.current_social_security) || 0,
+          current_medicare: Number(emp.current_medicare) || 0,
+          current_other_deductions: Number(emp.current_other_deductions) || 0,
+          current_net_pay: Number(emp.current_net_pay) || 0,
+          // YTD values
           ytd_gross_pay: Number(emp.ytd_gross_pay) || 0,
           ytd_federal_tax: Number(emp.ytd_federal_tax) || 0,
           ytd_state_tax: Number(emp.ytd_state_tax) || 0,
