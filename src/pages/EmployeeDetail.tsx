@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/hooks/useCompany";
-import { useEmployees } from "@/hooks/useEmployees";
-import { useYtdImports, useCreateYtdImport } from "@/hooks/useImportPaystubs";
+import { useEmployees, useUpdateEmployee } from "@/hooks/useEmployees";
+import { useYtdImports, useCreateYtdImport, useUpdateYtdImport } from "@/hooks/useImportPaystubs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,8 +11,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { YtdEntryForm } from "@/components/YtdEntryForm";
-import { ArrowLeft, Plus, DollarSign, User, Calendar, Building } from "lucide-react";
+import { EmployeeEditForm } from "@/components/EmployeeEditForm";
+import { ArrowLeft, Plus, DollarSign, User, Calendar, Building, Pencil } from "lucide-react";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 export default function EmployeeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -22,7 +24,13 @@ export default function EmployeeDetail() {
   const { data: employees } = useEmployees();
   const { data: ytdImports, isLoading: ytdLoading } = useYtdImports(id);
   const createYtdImport = useCreateYtdImport();
+  const updateYtdImport = useUpdateYtdImport();
+  const updateEmployee = useUpdateEmployee();
+  const { toast } = useToast();
+  
   const [showYtdForm, setShowYtdForm] = useState(false);
+  const [showEmployeeForm, setShowEmployeeForm] = useState(false);
+  const [editingYtdRecord, setEditingYtdRecord] = useState<string | null>(null);
 
   // Auth redirect
   if (!authLoading && !user) {
@@ -54,6 +62,7 @@ export default function EmployeeDetail() {
   };
 
   const latestYtd = ytdImports?.[0];
+  const editingYtd = editingYtdRecord ? ytdImports?.find(r => r.id === editingYtdRecord) : null;
 
   const handleYtdSubmit = async (data: any) => {
     if (!id) return;
@@ -72,6 +81,35 @@ export default function EmployeeDetail() {
       notes: data.notes,
     });
     setShowYtdForm(false);
+    toast({ title: 'YTD record created', description: 'The YTD values have been saved.' });
+  };
+
+  const handleYtdUpdate = async (data: any) => {
+    if (!editingYtdRecord) return;
+    
+    await updateYtdImport.mutateAsync({
+      id: editingYtdRecord,
+      import_date: data.import_date,
+      ytd_gross_pay: data.ytd_gross_pay,
+      ytd_federal_tax: data.ytd_federal_tax,
+      ytd_state_tax: data.ytd_state_tax,
+      ytd_local_tax: data.ytd_local_tax,
+      ytd_social_security: data.ytd_social_security,
+      ytd_medicare: data.ytd_medicare,
+      ytd_other_deductions: data.ytd_other_deductions,
+      ytd_net_pay: data.ytd_net_pay,
+      notes: data.notes,
+    });
+    setEditingYtdRecord(null);
+    toast({ title: 'YTD record updated', description: 'The changes have been saved.' });
+  };
+
+  const handleEmployeeUpdate = async (data: any) => {
+    if (!id) return;
+    
+    await updateEmployee.mutateAsync({ id, ...data });
+    setShowEmployeeForm(false);
+    toast({ title: 'Employee updated', description: 'The employee information has been saved.' });
   };
 
   return (
@@ -91,10 +129,30 @@ export default function EmployeeDetail() {
               {employee.job_title || 'No job title'} • {employee.department || 'No department'}
             </p>
           </div>
-          <Badge variant={employee.is_active ? "default" : "secondary"}>
-            {employee.is_active ? 'Active' : 'Inactive'}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant={employee.is_active ? "default" : "secondary"}>
+              {employee.is_active ? 'Active' : 'Inactive'}
+            </Badge>
+            <Button variant="outline" size="sm" onClick={() => setShowEmployeeForm(true)}>
+              <Pencil className="mr-2 h-4 w-4" /> Edit
+            </Button>
+          </div>
         </div>
+
+        {/* Employee Edit Dialog */}
+        <Dialog open={showEmployeeForm} onOpenChange={setShowEmployeeForm}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Edit Employee: {employee.first_name} {employee.last_name}</DialogTitle>
+            </DialogHeader>
+            <EmployeeEditForm
+              employee={employee}
+              onSubmit={handleEmployeeUpdate}
+              onCancel={() => setShowEmployeeForm(false)}
+              isLoading={updateEmployee.isPending}
+            />
+          </DialogContent>
+        </Dialog>
 
         <Tabs defaultValue="ytd" className="space-y-6">
           <TabsList>
@@ -205,33 +263,40 @@ export default function EmployeeDetail() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-lg">Current YTD Values</CardTitle>
-                <Dialog open={showYtdForm} onOpenChange={setShowYtdForm}>
-                  <DialogTrigger asChild>
-                    <Button size="sm">
-                      <Plus className="mr-2 h-4 w-4" /> Add YTD Record
+                <div className="flex gap-2">
+                  {latestYtd && (
+                    <Button size="sm" variant="outline" onClick={() => setEditingYtdRecord(latestYtd.id)}>
+                      <Pencil className="mr-2 h-4 w-4" /> Edit Current
                     </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                      <DialogTitle>Add YTD Record for {employee.first_name} {employee.last_name}</DialogTitle>
-                    </DialogHeader>
-                    <YtdEntryForm
-                      initialData={latestYtd ? {
-                        ytd_gross_pay: latestYtd.ytd_gross_pay ?? 0,
-                        ytd_federal_tax: latestYtd.ytd_federal_tax ?? 0,
-                        ytd_state_tax: latestYtd.ytd_state_tax ?? 0,
-                        ytd_local_tax: latestYtd.ytd_local_tax ?? 0,
-                        ytd_social_security: latestYtd.ytd_social_security ?? 0,
-                        ytd_medicare: latestYtd.ytd_medicare ?? 0,
-                        ytd_other_deductions: latestYtd.ytd_other_deductions ?? 0,
-                        ytd_net_pay: latestYtd.ytd_net_pay ?? 0,
-                      } : undefined}
-                      onSubmit={handleYtdSubmit}
-                      onCancel={() => setShowYtdForm(false)}
-                      isLoading={createYtdImport.isPending}
-                    />
-                  </DialogContent>
-                </Dialog>
+                  )}
+                  <Dialog open={showYtdForm} onOpenChange={setShowYtdForm}>
+                    <DialogTrigger asChild>
+                      <Button size="sm">
+                        <Plus className="mr-2 h-4 w-4" /> Add YTD Record
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle>Add YTD Record for {employee.first_name} {employee.last_name}</DialogTitle>
+                      </DialogHeader>
+                      <YtdEntryForm
+                        initialData={latestYtd ? {
+                          ytd_gross_pay: latestYtd.ytd_gross_pay ?? 0,
+                          ytd_federal_tax: latestYtd.ytd_federal_tax ?? 0,
+                          ytd_state_tax: latestYtd.ytd_state_tax ?? 0,
+                          ytd_local_tax: latestYtd.ytd_local_tax ?? 0,
+                          ytd_social_security: latestYtd.ytd_social_security ?? 0,
+                          ytd_medicare: latestYtd.ytd_medicare ?? 0,
+                          ytd_other_deductions: latestYtd.ytd_other_deductions ?? 0,
+                          ytd_net_pay: latestYtd.ytd_net_pay ?? 0,
+                        } : undefined}
+                        onSubmit={handleYtdSubmit}
+                        onCancel={() => setShowYtdForm(false)}
+                        isLoading={createYtdImport.isPending}
+                      />
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </CardHeader>
               <CardContent>
                 {ytdLoading ? (
@@ -282,6 +347,34 @@ export default function EmployeeDetail() {
               </CardContent>
             </Card>
 
+            {/* Edit YTD Dialog */}
+            <Dialog open={!!editingYtdRecord} onOpenChange={(open) => !open && setEditingYtdRecord(null)}>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Edit YTD Record</DialogTitle>
+                </DialogHeader>
+                {editingYtd && (
+                  <YtdEntryForm
+                    initialData={{
+                      ytd_gross_pay: editingYtd.ytd_gross_pay ?? 0,
+                      ytd_federal_tax: editingYtd.ytd_federal_tax ?? 0,
+                      ytd_state_tax: editingYtd.ytd_state_tax ?? 0,
+                      ytd_local_tax: editingYtd.ytd_local_tax ?? 0,
+                      ytd_social_security: editingYtd.ytd_social_security ?? 0,
+                      ytd_medicare: editingYtd.ytd_medicare ?? 0,
+                      ytd_other_deductions: editingYtd.ytd_other_deductions ?? 0,
+                      ytd_net_pay: editingYtd.ytd_net_pay ?? 0,
+                      import_date: editingYtd.import_date,
+                      notes: editingYtd.notes ?? '',
+                    }}
+                    onSubmit={handleYtdUpdate}
+                    onCancel={() => setEditingYtdRecord(null)}
+                    isLoading={updateYtdImport.isPending}
+                  />
+                )}
+              </DialogContent>
+            </Dialog>
+
             {/* YTD Import History */}
             <Card>
               <CardHeader>
@@ -297,6 +390,7 @@ export default function EmployeeDetail() {
                         <TableHead className="text-right">Gross Pay</TableHead>
                         <TableHead className="text-right">Net Pay</TableHead>
                         <TableHead>Notes</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -310,6 +404,11 @@ export default function EmployeeDetail() {
                           <TableCell className="text-right">{formatCurrency(record.ytd_net_pay)}</TableCell>
                           <TableCell className="max-w-[200px] truncate text-muted-foreground">
                             {record.notes || '--'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button variant="ghost" size="sm" onClick={() => setEditingYtdRecord(record.id)}>
+                              <Pencil className="h-4 w-4" />
+                            </Button>
                           </TableCell>
                         </TableRow>
                       ))}
