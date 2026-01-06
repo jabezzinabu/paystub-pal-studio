@@ -443,9 +443,9 @@ function buildContentStream(data: PaystubData): string {
   }
   
   addLine(430, dy + 4, rightMargin);
-  dy -= 4;
-  addText('TOTAL DEDUCTIONS', 430, dy, 10, true);
-  addText(formatCurrency(data.total_deductions), 530, dy, 10, true);
+  dy -= 6;
+  addText('TOTAL DEDUCTIONS:', 430, dy, 10, true);
+  addText(formatCurrency(data.total_deductions), 540, dy, 10, true);
   
   // Net Pay Summary Box
   y = Math.min(y, dy) - lineHeight * 3;
