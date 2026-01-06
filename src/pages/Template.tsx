@@ -1,8 +1,8 @@
-import { Link } from 'react-router-dom';
+import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ArrowLeft, Download, FileSpreadsheet, CheckCircle } from 'lucide-react';
+import { Download, FileSpreadsheet, CheckCircle } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 const TEMPLATE_COLUMNS = [
@@ -91,19 +91,8 @@ export default function Template() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
-          <Link to="/dashboard">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Dashboard
-            </Button>
-          </Link>
-        </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8 max-w-5xl">
+    <DashboardLayout>
+      <div className="max-w-5xl mx-auto">
         <div className="text-center mb-8">
           <div className="inline-flex h-16 w-16 rounded-xl bg-primary/10 items-center justify-center mb-4">
             <FileSpreadsheet className="h-8 w-8 text-primary" />
@@ -218,7 +207,7 @@ export default function Template() {
             </div>
           </CardContent>
         </Card>
-      </main>
-    </div>
+      </div>
+    </DashboardLayout>
   );
 }

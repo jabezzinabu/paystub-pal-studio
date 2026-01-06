@@ -1,18 +1,19 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '@/lib/auth';
 import { useCompany, useUpdateCompany } from '@/hooks/useCompany';
 import { supabase } from '@/integrations/supabase/client';
+import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Building2, Upload, Loader2, Settings as SettingsIcon, Image } from 'lucide-react';
+import { Building2, Upload, Loader2, Settings as SettingsIcon, Image } from 'lucide-react';
 
 const companySchema = z.object({
   name: z.string().min(1, 'Company name is required'),
@@ -136,19 +137,8 @@ export default function Settings() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
-          <Link to="/dashboard">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Dashboard
-            </Button>
-          </Link>
-        </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8 max-w-3xl">
+    <DashboardLayout>
+      <div className="max-w-3xl mx-auto">
         <div className="flex items-center gap-4 mb-8">
           <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
             <SettingsIcon className="h-6 w-6 text-primary" />
@@ -282,7 +272,7 @@ export default function Settings() {
             </Card>
           </TabsContent>
         </Tabs>
-      </main>
-    </div>
+      </div>
+    </DashboardLayout>
   );
 }

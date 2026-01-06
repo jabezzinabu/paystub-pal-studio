@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { useCompany } from '@/hooks/useCompany';
 import { useEmployees, useBulkDeleteEmployees } from '@/hooks/useEmployees';
+import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ArrowLeft, Users, Eye, Upload, Pencil, Trash2, X } from 'lucide-react';
+import { Users, Eye, Upload, Pencil, Trash2, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
@@ -119,48 +120,9 @@ export default function Employees() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <Link to="/dashboard">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Dashboard
-            </Button>
-          </Link>
-          <div className="flex gap-2">
-            {editMode ? (
-              <>
-                <Button 
-                  variant="destructive" 
-                  size="sm" 
-                  disabled={selectedIds.length === 0}
-                  onClick={() => setDeleteDialogOpen(true)}
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Delete ({selectedIds.length})
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleExitEditMode}>
-                  <X className="mr-2 h-4 w-4" />
-                  Cancel
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button variant="outline" onClick={() => setEditMode(true)}>
-                  <Pencil className="mr-2 h-4 w-4" /> Edit
-                </Button>
-                <Button onClick={() => navigate('/import')}>
-                  <Upload className="mr-2 h-4 w-4" /> Import from PDF
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8 max-w-6xl">
-        <div className="flex items-center gap-4 mb-8">
+    <DashboardLayout>
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center gap-4">
           <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
             <Users className="h-6 w-6 text-primary" />
           </div>
@@ -169,7 +131,37 @@ export default function Employees() {
             <p className="text-muted-foreground">Manage your employees and their YTD information</p>
           </div>
         </div>
+        <div className="flex gap-2">
+          {editMode ? (
+            <>
+              <Button 
+                variant="destructive" 
+                size="sm" 
+                disabled={selectedIds.length === 0}
+                onClick={() => setDeleteDialogOpen(true)}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete ({selectedIds.length})
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExitEditMode}>
+                <X className="mr-2 h-4 w-4" />
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={() => setEditMode(true)}>
+                <Pencil className="mr-2 h-4 w-4" /> Edit
+              </Button>
+              <Button onClick={() => navigate('/import')}>
+                <Upload className="mr-2 h-4 w-4" /> Import from PDF
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
 
+      <main className="max-w-6xl">
         <Card>
           <CardHeader>
             <CardTitle>All Employees</CardTitle>
@@ -278,6 +270,6 @@ export default function Employees() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </DashboardLayout>
   );
 }

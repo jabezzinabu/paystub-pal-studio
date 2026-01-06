@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
+import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -12,7 +13,6 @@ import { useBulkCreateEmployees } from '@/hooks/useEmployees';
 import { useCreatePaystubs } from '@/hooks/usePaystubs';
 import { useGeneratePdf } from '@/hooks/useGeneratePdf';
 import { 
-  ArrowLeft, 
   Upload, 
   FileSpreadsheet, 
   AlertCircle, 
@@ -384,19 +384,17 @@ export default function Generate() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
-          <Link to="/dashboard">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Dashboard
-            </Button>
-          </Link>
+    <DashboardLayout>
+      <div className="max-w-5xl mx-auto">
+        <div className="text-center mb-8">
+          <div className="inline-flex h-16 w-16 rounded-xl bg-primary/10 items-center justify-center mb-4">
+            <Upload className="h-8 w-8 text-primary" />
+          </div>
+          <h1 className="text-3xl font-bold text-foreground">Generate Paystubs</h1>
+          <p className="text-muted-foreground mt-2">
+            Upload your spreadsheet to generate paystubs in bulk
+          </p>
         </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8 max-w-5xl">
         <div className="text-center mb-8">
           <div className="inline-flex h-16 w-16 rounded-xl bg-primary/10 items-center justify-center mb-4">
             <Upload className="h-8 w-8 text-primary" />
@@ -617,7 +615,7 @@ export default function Generate() {
             </CardContent>
           </Card>
         )}
-      </main>
-    </div>
+      </div>
+    </DashboardLayout>
   );
 }
