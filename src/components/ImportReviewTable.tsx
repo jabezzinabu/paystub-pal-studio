@@ -61,8 +61,30 @@ export function ImportReviewTable({ employees, existingEmployees, onChange }: Im
     { key: 'ytd_net_pay', label: 'YTD Net' },
   ];
 
+  // Check if any employee has missing YTD data
+  const hasEmptyYtdData = employees.some(emp => 
+    emp.ytd_gross_pay === 0 && emp.ytd_federal_tax === 0 && emp.ytd_net_pay === 0
+  );
+
+  const getYtdWarning = (emp: ExtractedEmployee) => {
+    const allZero = emp.ytd_gross_pay === 0 && emp.ytd_federal_tax === 0 && emp.ytd_net_pay === 0;
+    return allZero;
+  };
+
   return (
     <div className="overflow-x-auto">
+      {hasEmptyYtdData && (
+        <div className="mb-4 p-3 bg-yellow-100 dark:bg-yellow-900/20 border border-yellow-300 dark:border-yellow-700 rounded-lg flex items-start gap-2">
+          <AlertCircle className="w-5 h-5 text-yellow-600 dark:text-yellow-500 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="font-medium text-yellow-800 dark:text-yellow-200">Some YTD values appear to be missing</p>
+            <p className="text-sm text-yellow-700 dark:text-yellow-300">
+              The AI may not have found YTD data in your document. You can manually enter the values in the fields below, 
+              or the document format may not contain YTD information.
+            </p>
+          </div>
+        </div>
+      )}
       <Table>
         <TableHeader>
           <TableRow>
@@ -77,7 +99,7 @@ export function ImportReviewTable({ employees, existingEmployees, onChange }: Im
         </TableHeader>
         <TableBody>
           {employees.map((emp, index) => (
-            <TableRow key={index} className={emp.confidence < 0.7 ? 'bg-yellow-50 dark:bg-yellow-900/10' : ''}>
+            <TableRow key={index} className={`${emp.confidence < 0.7 ? 'bg-yellow-50 dark:bg-yellow-900/10' : ''} ${getYtdWarning(emp) ? 'bg-orange-50 dark:bg-orange-900/10 border-l-4 border-orange-400' : ''}`}>
               <TableCell>
                 <div className="space-y-1">
                   <div className="font-medium">{emp.first_name} {emp.last_name}</div>
