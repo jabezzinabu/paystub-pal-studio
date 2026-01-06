@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.internal-setup]
 verify_jwt = false
+
+[functions.parse-paystub-pdf]
+verify_jwt = false
