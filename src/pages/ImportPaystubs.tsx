@@ -32,6 +32,27 @@ export default function ImportPaystubs() {
   const [importDate, setImportDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [importResults, setImportResults] = useState<{ created: number; updated: number; ytdImported: number; errors: string[] } | null>(null);
 
+  // Auto-match extracted employees to existing employees by name
+  const autoMatchEmployees = (extracted: ExtractedEmployee[]): ExtractedEmployee[] => {
+    return extracted.map(emp => {
+      // Try to find exact match by first + last name (case-insensitive)
+      const match = existingEmployees.find(existing => 
+        existing.first_name.toLowerCase() === emp.first_name.toLowerCase() &&
+        existing.last_name.toLowerCase() === emp.last_name.toLowerCase()
+      );
+
+      // If no exact match, try matching by employee ID number
+      const idMatch = !match && emp.employee_id_number ? existingEmployees.find(existing =>
+        existing.employee_id_number === emp.employee_id_number
+      ) : null;
+
+      return {
+        ...emp,
+        matched_employee_id: match?.id || idMatch?.id || undefined,
+      };
+    });
+  };
+
   const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -47,11 +68,16 @@ export default function ImportPaystubs() {
     try {
       const result = await parsePdf(file);
       setExtractedData(result);
-      setEmployees(result.employees);
+      
+      // Auto-match employees by name
+      const matched = autoMatchEmployees(result.employees);
+      const matchedCount = matched.filter(e => e.matched_employee_id).length;
+      
+      setEmployees(matched);
       setStep('review');
       toast({ 
         title: 'PDF processed successfully', 
-        description: `Found ${result.employees.length} employee(s) in the document` 
+        description: `Found ${result.employees.length} employee(s). Auto-matched ${matchedCount} to existing records.`
       });
     } catch (error) {
       console.error('Error parsing PDF:', error);
@@ -62,7 +88,7 @@ export default function ImportPaystubs() {
       });
       setStep('upload');
     }
-  }, [parsePdf, toast]);
+  }, [parsePdf, toast, existingEmployees]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
