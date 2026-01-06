@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useCreateCompany } from '@/hooks/useCompany';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/lib/auth';
-import { Building2, Loader2, ArrowRight } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { Building2, Loader2, ArrowRight, Key } from 'lucide-react';
 
 const US_STATES = [
   'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
@@ -19,6 +19,8 @@ const US_STATES = [
 ];
 
 export default function Onboarding() {
+  const [setupKey, setSetupKey] = useState(() => localStorage.getItem('internal-setup-key') || '');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     address_line1: '',
@@ -32,7 +34,6 @@ export default function Onboarding() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, loading: authLoading } = useAuth();
-  const createCompany = useCreateCompany();
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -52,11 +53,56 @@ export default function Onboarding() {
       return;
     }
 
-    try {
-      await createCompany.mutateAsync({
-        ...formData,
-        logo_url: null,
+    if (!setupKey.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Setup key required',
+        description: 'Please enter the internal setup key.',
       });
+      return;
+    }
+
+    if (!user) {
+      toast({
+        variant: 'destructive',
+        title: 'Not authenticated',
+        description: 'Please sign in first.',
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('internal-setup', {
+        body: {
+          companyData: {
+            name: formData.name,
+            address_line1: formData.address_line1 || null,
+            address_line2: formData.address_line2 || null,
+            city: formData.city || null,
+            state: formData.state || null,
+            zip_code: formData.zip_code || null,
+            ein: formData.ein || null,
+            logo_url: null,
+          },
+          userId: user.id,
+        },
+        headers: {
+          'x-setup-key': setupKey,
+        },
+      });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      // Save setup key for future use
+      localStorage.setItem('internal-setup-key', setupKey);
 
       toast({
         title: 'Company created!',
@@ -64,12 +110,15 @@ export default function Onboarding() {
       });
 
       navigate('/dashboard');
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       toast({
         variant: 'destructive',
         title: 'Error creating company',
-        description: error.message,
+        description: errorMessage,
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -107,6 +156,25 @@ export default function Onboarding() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Internal Setup Key */}
+              <div className="space-y-2 p-3 bg-muted/50 rounded-lg border border-dashed">
+                <Label htmlFor="setupKey" className="flex items-center gap-2">
+                  <Key className="h-4 w-4" />
+                  Internal Setup Key *
+                </Label>
+                <Input
+                  id="setupKey"
+                  type="password"
+                  placeholder="Enter setup key"
+                  value={setupKey}
+                  onChange={(e) => setSetupKey(e.target.value)}
+                  required
+                />
+                <p className="text-xs text-muted-foreground">
+                  This key bypasses security for internal setup. Default: paystub-internal-2025
+                </p>
+              </div>
+
               <div className="space-y-2">
                 <Label htmlFor="name">Company Name *</Label>
                 <Input
@@ -188,9 +256,9 @@ export default function Onboarding() {
               <Button 
                 type="submit" 
                 className="w-full mt-6" 
-                disabled={createCompany.isPending}
+                disabled={isSubmitting}
               >
-                {createCompany.isPending ? (
+                {isSubmitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <ArrowRight className="mr-2 h-4 w-4" />
