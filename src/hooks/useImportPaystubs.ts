@@ -189,6 +189,28 @@ export function useBulkImport() {
             employeeId = newEmployee.id;
             results.created++;
           } else {
+            // Update existing employee with new data (only non-null fields)
+            const updateData: Record<string, unknown> = {};
+            if (emp.employee_id_number) updateData.employee_id_number = emp.employee_id_number;
+            if (emp.ssn_last_four) updateData.ssn_last_four = emp.ssn_last_four;
+            if (emp.address_line1) updateData.address_line1 = emp.address_line1;
+            if (emp.address_line2) updateData.address_line2 = emp.address_line2;
+            if (emp.city) updateData.city = emp.city;
+            if (emp.state) updateData.state = emp.state;
+            if (emp.zip_code) updateData.zip_code = emp.zip_code;
+            if (emp.department) updateData.department = emp.department;
+            if (emp.job_title) updateData.job_title = emp.job_title;
+            if (emp.pay_rate) updateData.pay_rate = emp.pay_rate;
+            if (emp.pay_frequency) updateData.pay_frequency = emp.pay_frequency;
+
+            if (Object.keys(updateData).length > 0) {
+              const { error: updateError } = await supabase
+                .from('employees')
+                .update(updateData)
+                .eq('id', employeeId);
+
+              if (updateError) throw updateError;
+            }
             results.updated++;
           }
 
