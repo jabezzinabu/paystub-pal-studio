@@ -52,6 +52,11 @@ export function useCreateCompany() {
     mutationFn: async (companyData: Omit<Company, 'id'>) => {
       if (!user) throw new Error('User not authenticated');
 
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        throw new Error('Your session has expired. Please sign in again.');
+      }
+
       // Create the company
       const { data: company, error: companyError } = await supabase
         .from('companies')
