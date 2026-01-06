@@ -73,151 +73,426 @@ function formatDate(dateStr: string): string {
   });
 }
 
-function generatePdfContent(data: PaystubData): string {
+// Simple PDF generator using raw PDF commands
+function generatePdfBytes(data: PaystubData): Uint8Array {
   const companyAddress = [
     data.company.address_line1,
     data.company.address_line2,
     [data.company.city, data.company.state, data.company.zip_code].filter(Boolean).join(', ')
-  ].filter(Boolean).join('\n');
+  ].filter(Boolean).join(' | ');
 
   const employeeAddress = [
     data.employee.address_line1,
     [data.employee.city, data.employee.state, data.employee.zip_code].filter(Boolean).join(', ')
-  ].filter(Boolean).join('\n');
+  ].filter(Boolean).join(', ');
 
-  // Generate HTML-based PDF content
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: Arial, sans-serif; font-size: 11px; color: #333; padding: 20px; }
-    .header { display: flex; justify-content: space-between; margin-bottom: 20px; border-bottom: 2px solid #1a365d; padding-bottom: 15px; }
-    .company-info h1 { font-size: 18px; color: #1a365d; margin-bottom: 5px; }
-    .company-info p { font-size: 10px; color: #666; line-height: 1.4; }
-    .paystub-title { text-align: right; }
-    .paystub-title h2 { font-size: 14px; color: #1a365d; }
-    .paystub-title p { font-size: 10px; color: #666; }
-    .info-section { display: flex; justify-content: space-between; margin-bottom: 20px; }
-    .info-box { width: 48%; padding: 10px; background: #f8f9fa; border-radius: 4px; }
-    .info-box h3 { font-size: 10px; color: #1a365d; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
-    .info-box p { font-size: 10px; line-height: 1.5; }
-    .info-box .label { color: #666; }
-    .info-box .value { font-weight: bold; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
-    th { background: #1a365d; color: white; padding: 8px; text-align: left; font-size: 10px; text-transform: uppercase; }
-    td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; font-size: 10px; }
-    .text-right { text-align: right; }
-    .tables-container { display: flex; gap: 20px; margin-bottom: 20px; }
-    .table-half { width: 50%; }
-    .summary-box { background: #1a365d; color: white; padding: 15px; border-radius: 4px; margin-bottom: 20px; }
-    .summary-row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 11px; }
-    .summary-row.total { border-top: 1px solid rgba(255,255,255,0.3); margin-top: 10px; padding-top: 10px; font-size: 14px; font-weight: bold; }
-    .ytd-section { margin-top: 20px; }
-    .ytd-section h3 { font-size: 11px; color: #1a365d; margin-bottom: 10px; text-transform: uppercase; }
-    .ytd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .ytd-item { background: #f8f9fa; padding: 8px; border-radius: 4px; }
-    .ytd-item .label { font-size: 9px; color: #666; }
-    .ytd-item .value { font-size: 11px; font-weight: bold; color: #1a365d; }
-    .footer { margin-top: 30px; text-align: center; font-size: 9px; color: #666; border-top: 1px solid #e2e8f0; padding-top: 15px; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div class="company-info">
-      <h1>${data.company.name}</h1>
-      <p>${companyAddress.replace(/\n/g, '<br>')}</p>
-      ${data.company.ein ? `<p>EIN: ${data.company.ein}</p>` : ''}
-    </div>
-    <div class="paystub-title">
-      <h2>EARNINGS STATEMENT</h2>
-      <p>Pay Date: ${formatDate(data.pay_date)}</p>
-      <p>Period: ${formatDate(data.pay_period_start)} - ${formatDate(data.pay_period_end)}</p>
-    </div>
-  </div>
+  // Build content lines
+  const lines: string[] = [];
+  
+  // Header
+  lines.push(`EARNINGS STATEMENT`);
+  lines.push(``);
+  lines.push(`Company: ${data.company.name}`);
+  if (companyAddress) lines.push(`Address: ${companyAddress}`);
+  if (data.company.ein) lines.push(`EIN: ${data.company.ein}`);
+  lines.push(``);
+  lines.push(`Pay Date: ${formatDate(data.pay_date)}`);
+  lines.push(`Pay Period: ${formatDate(data.pay_period_start)} - ${formatDate(data.pay_period_end)}`);
+  lines.push(``);
+  lines.push(`════════════════════════════════════════════════════════════════════`);
+  lines.push(``);
+  
+  // Employee Info
+  lines.push(`EMPLOYEE INFORMATION`);
+  lines.push(`Name: ${data.employee.first_name} ${data.employee.last_name}`);
+  if (data.employee.employee_id_number) lines.push(`Employee ID: ${data.employee.employee_id_number}`);
+  if (data.employee.department) lines.push(`Department: ${data.employee.department}`);
+  if (data.employee.ssn_last_four) lines.push(`SSN: XXX-XX-${data.employee.ssn_last_four}`);
+  if (employeeAddress) lines.push(`Address: ${employeeAddress}`);
+  lines.push(``);
+  lines.push(`════════════════════════════════════════════════════════════════════`);
+  lines.push(``);
+  
+  // Earnings
+  lines.push(`EARNINGS`);
+  lines.push(`────────────────────────────────────────────────────────────────────`);
+  lines.push(`Description                    Hours        Rate          Amount`);
+  lines.push(`────────────────────────────────────────────────────────────────────`);
+  lines.push(`Regular                      ${data.regular_hours.toFixed(2).padStart(8)}   ${formatCurrency(data.regular_rate).padStart(10)}   ${formatCurrency(data.regular_pay).padStart(12)}`);
+  if (data.overtime_hours > 0) {
+    lines.push(`Overtime                     ${data.overtime_hours.toFixed(2).padStart(8)}   ${formatCurrency(data.overtime_rate).padStart(10)}   ${formatCurrency(data.overtime_pay).padStart(12)}`);
+  }
+  if (data.bonus > 0) {
+    lines.push(`Bonus                              -            -   ${formatCurrency(data.bonus).padStart(12)}`);
+  }
+  if (data.commission > 0) {
+    lines.push(`Commission                         -            -   ${formatCurrency(data.commission).padStart(12)}`);
+  }
+  if (data.other_earnings > 0) {
+    lines.push(`Other Earnings                     -            -   ${formatCurrency(data.other_earnings).padStart(12)}`);
+  }
+  lines.push(`────────────────────────────────────────────────────────────────────`);
+  lines.push(`GROSS PAY                                            ${formatCurrency(data.gross_pay).padStart(12)}`);
+  lines.push(``);
+  
+  // Deductions
+  lines.push(`DEDUCTIONS`);
+  lines.push(`────────────────────────────────────────────────────────────────────`);
+  lines.push(`Description                                            Amount`);
+  lines.push(`────────────────────────────────────────────────────────────────────`);
+  lines.push(`Federal Income Tax                                 ${formatCurrency(data.federal_tax).padStart(12)}`);
+  lines.push(`State Income Tax                                   ${formatCurrency(data.state_tax).padStart(12)}`);
+  lines.push(`Social Security (OASDI)                            ${formatCurrency(data.social_security).padStart(12)}`);
+  lines.push(`Medicare                                           ${formatCurrency(data.medicare).padStart(12)}`);
+  if (data.health_insurance > 0) {
+    lines.push(`Health Insurance                                   ${formatCurrency(data.health_insurance).padStart(12)}`);
+  }
+  if (data.dental_insurance > 0) {
+    lines.push(`Dental Insurance                                   ${formatCurrency(data.dental_insurance).padStart(12)}`);
+  }
+  if (data.vision_insurance > 0) {
+    lines.push(`Vision Insurance                                   ${formatCurrency(data.vision_insurance).padStart(12)}`);
+  }
+  if (data.retirement_401k > 0) {
+    lines.push(`401(k) Contribution                                ${formatCurrency(data.retirement_401k).padStart(12)}`);
+  }
+  if (data.other_deductions > 0) {
+    lines.push(`Other Deductions                                   ${formatCurrency(data.other_deductions).padStart(12)}`);
+  }
+  lines.push(`────────────────────────────────────────────────────────────────────`);
+  lines.push(`TOTAL DEDUCTIONS                                   ${formatCurrency(data.total_deductions).padStart(12)}`);
+  lines.push(``);
+  
+  // Net Pay Summary
+  lines.push(`════════════════════════════════════════════════════════════════════`);
+  lines.push(`                         PAY SUMMARY`);
+  lines.push(`════════════════════════════════════════════════════════════════════`);
+  lines.push(`Gross Pay:                                         ${formatCurrency(data.gross_pay).padStart(12)}`);
+  lines.push(`Total Deductions:                                 -${formatCurrency(data.total_deductions).padStart(11)}`);
+  lines.push(`────────────────────────────────────────────────────────────────────`);
+  lines.push(`NET PAY:                                           ${formatCurrency(data.net_pay).padStart(12)}`);
+  lines.push(`════════════════════════════════════════════════════════════════════`);
+  lines.push(``);
+  
+  // YTD Summary
+  lines.push(`YEAR-TO-DATE SUMMARY`);
+  lines.push(`────────────────────────────────────────────────────────────────────`);
+  lines.push(`YTD Gross Pay:          ${formatCurrency(data.ytd_gross_pay).padStart(12)}      YTD Federal Tax:    ${formatCurrency(data.ytd_federal_tax).padStart(12)}`);
+  lines.push(`YTD State Tax:          ${formatCurrency(data.ytd_state_tax).padStart(12)}      YTD Soc. Security:  ${formatCurrency(data.ytd_social_security).padStart(12)}`);
+  lines.push(`YTD Medicare:           ${formatCurrency(data.ytd_medicare).padStart(12)}      YTD Net Pay:        ${formatCurrency(data.ytd_net_pay).padStart(12)}`);
+  lines.push(``);
+  lines.push(`────────────────────────────────────────────────────────────────────`);
+  lines.push(`This is a computer-generated document. No signature is required.`);
+  lines.push(`Generated: ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`);
 
-  <div class="info-section">
-    <div class="info-box">
-      <h3>Employee Information</h3>
-      <p><span class="value">${data.employee.first_name} ${data.employee.last_name}</span></p>
-      ${data.employee.employee_id_number ? `<p><span class="label">ID:</span> <span class="value">${data.employee.employee_id_number}</span></p>` : ''}
-      ${data.employee.department ? `<p><span class="label">Dept:</span> <span class="value">${data.employee.department}</span></p>` : ''}
-      ${data.employee.ssn_last_four ? `<p><span class="label">SSN:</span> <span class="value">XXX-XX-${data.employee.ssn_last_four}</span></p>` : ''}
-      ${employeeAddress ? `<p>${employeeAddress.replace(/\n/g, '<br>')}</p>` : ''}
-    </div>
-    <div class="info-box">
-      <h3>Pay Summary</h3>
-      <p><span class="label">Gross Pay:</span> <span class="value">${formatCurrency(data.gross_pay)}</span></p>
-      <p><span class="label">Deductions:</span> <span class="value">${formatCurrency(data.total_deductions)}</span></p>
-      <p style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd;"><span class="label">Net Pay:</span> <span class="value" style="font-size: 13px; color: #1a365d;">${formatCurrency(data.net_pay)}</span></p>
-    </div>
-  </div>
+  // Create PDF structure
+  const content = lines.join('\n');
+  
+  // Build a proper PDF file
+  const pdf = buildPDF(content, data);
+  return pdf;
+}
 
-  <div class="tables-container">
-    <div class="table-half">
-      <table>
-        <thead>
-          <tr><th colspan="4">Earnings</th></tr>
-          <tr><th>Description</th><th class="text-right">Hours</th><th class="text-right">Rate</th><th class="text-right">Amount</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Regular</td><td class="text-right">${data.regular_hours.toFixed(2)}</td><td class="text-right">${formatCurrency(data.regular_rate)}</td><td class="text-right">${formatCurrency(data.regular_pay)}</td></tr>
-          ${data.overtime_hours > 0 ? `<tr><td>Overtime</td><td class="text-right">${data.overtime_hours.toFixed(2)}</td><td class="text-right">${formatCurrency(data.overtime_rate)}</td><td class="text-right">${formatCurrency(data.overtime_pay)}</td></tr>` : ''}
-          ${data.bonus > 0 ? `<tr><td>Bonus</td><td class="text-right">-</td><td class="text-right">-</td><td class="text-right">${formatCurrency(data.bonus)}</td></tr>` : ''}
-          ${data.commission > 0 ? `<tr><td>Commission</td><td class="text-right">-</td><td class="text-right">-</td><td class="text-right">${formatCurrency(data.commission)}</td></tr>` : ''}
-          ${data.other_earnings > 0 ? `<tr><td>Other</td><td class="text-right">-</td><td class="text-right">-</td><td class="text-right">${formatCurrency(data.other_earnings)}</td></tr>` : ''}
-          <tr style="font-weight: bold; background: #f8f9fa;"><td colspan="3">Gross Pay</td><td class="text-right">${formatCurrency(data.gross_pay)}</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="table-half">
-      <table>
-        <thead>
-          <tr><th colspan="2">Deductions</th></tr>
-          <tr><th>Description</th><th class="text-right">Amount</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Federal Tax</td><td class="text-right">${formatCurrency(data.federal_tax)}</td></tr>
-          <tr><td>State Tax</td><td class="text-right">${formatCurrency(data.state_tax)}</td></tr>
-          <tr><td>Social Security</td><td class="text-right">${formatCurrency(data.social_security)}</td></tr>
-          <tr><td>Medicare</td><td class="text-right">${formatCurrency(data.medicare)}</td></tr>
-          ${data.health_insurance > 0 ? `<tr><td>Health Insurance</td><td class="text-right">${formatCurrency(data.health_insurance)}</td></tr>` : ''}
-          ${data.dental_insurance > 0 ? `<tr><td>Dental Insurance</td><td class="text-right">${formatCurrency(data.dental_insurance)}</td></tr>` : ''}
-          ${data.vision_insurance > 0 ? `<tr><td>Vision Insurance</td><td class="text-right">${formatCurrency(data.vision_insurance)}</td></tr>` : ''}
-          ${data.retirement_401k > 0 ? `<tr><td>401(k)</td><td class="text-right">${formatCurrency(data.retirement_401k)}</td></tr>` : ''}
-          ${data.other_deductions > 0 ? `<tr><td>Other Deductions</td><td class="text-right">${formatCurrency(data.other_deductions)}</td></tr>` : ''}
-          <tr style="font-weight: bold; background: #f8f9fa;"><td>Total Deductions</td><td class="text-right">${formatCurrency(data.total_deductions)}</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
+function buildPDF(textContent: string, data: PaystubData): Uint8Array {
+  // PDF structure components
+  const objects: string[] = [];
+  let objectCount = 0;
+  
+  const addObject = (content: string): number => {
+    objectCount++;
+    objects.push(content);
+    return objectCount;
+  };
 
-  <div class="summary-box">
-    <div class="summary-row"><span>Gross Pay</span><span>${formatCurrency(data.gross_pay)}</span></div>
-    <div class="summary-row"><span>Total Deductions</span><span>-${formatCurrency(data.total_deductions)}</span></div>
-    <div class="summary-row total"><span>NET PAY</span><span>${formatCurrency(data.net_pay)}</span></div>
-  </div>
+  // Object 1: Catalog
+  addObject(`1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj`);
+  
+  // Object 2: Pages
+  addObject(`2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj`);
+  
+  // Object 3: Page
+  addObject(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>\nendobj`);
+  
+  // Build page content stream
+  const contentStream = buildContentStream(data);
+  const streamBytes = new TextEncoder().encode(contentStream);
+  addObject(`4 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n${contentStream}\nendstream\nendobj`);
+  
+  // Object 5: Font (Helvetica)
+  addObject(`5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj`);
+  
+  // Object 6: Font Bold (Helvetica-Bold)
+  addObject(`6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj`);
+  
+  // Build PDF
+  let pdf = `%PDF-1.4\n%âãÏÓ\n`;
+  
+  const offsets: number[] = [];
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(pdf.length);
+    pdf += objects[i] + '\n';
+  }
+  
+  // Cross-reference table
+  const xrefOffset = pdf.length;
+  pdf += `xref\n0 ${objectCount + 1}\n`;
+  pdf += `0000000000 65535 f \n`;
+  for (const offset of offsets) {
+    pdf += `${offset.toString().padStart(10, '0')} 00000 n \n`;
+  }
+  
+  // Trailer
+  pdf += `trailer\n<< /Size ${objectCount + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  
+  return new TextEncoder().encode(pdf);
+}
 
-  <div class="ytd-section">
-    <h3>Year-to-Date Summary</h3>
-    <div class="ytd-grid">
-      <div class="ytd-item"><div class="label">YTD Gross</div><div class="value">${formatCurrency(data.ytd_gross_pay)}</div></div>
-      <div class="ytd-item"><div class="label">YTD Federal Tax</div><div class="value">${formatCurrency(data.ytd_federal_tax)}</div></div>
-      <div class="ytd-item"><div class="label">YTD State Tax</div><div class="value">${formatCurrency(data.ytd_state_tax)}</div></div>
-      <div class="ytd-item"><div class="label">YTD Social Security</div><div class="value">${formatCurrency(data.ytd_social_security)}</div></div>
-      <div class="ytd-item"><div class="label">YTD Medicare</div><div class="value">${formatCurrency(data.ytd_medicare)}</div></div>
-      <div class="ytd-item"><div class="label">YTD Net Pay</div><div class="value">${formatCurrency(data.ytd_net_pay)}</div></div>
-    </div>
-  </div>
+function escapeText(text: string): string {
+  return text
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+}
 
-  <div class="footer">
-    <p>This is a computer-generated document. No signature is required.</p>
-    <p>Generated on ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
-  </div>
-</body>
-</html>`;
+function buildContentStream(data: PaystubData): string {
+  let y = 750; // Start from top
+  const leftMargin = 50;
+  const rightMargin = 562;
+  const lineHeight = 12;
+  const sectionGap = 8;
+  
+  let stream = 'BT\n';
+  
+  const addText = (text: string, x: number, yPos: number, fontSize: number = 10, bold: boolean = false) => {
+    const font = bold ? '/F2' : '/F1';
+    stream += `${font} ${fontSize} Tf\n`;
+    stream += `${x} ${yPos} Td\n`;
+    stream += `(${escapeText(text)}) Tj\n`;
+    stream += `${-x} ${-yPos} Td\n`;
+  };
+  
+  const addLine = (x1: number, y1: number, x2: number) => {
+    stream += 'ET\n';
+    stream += `0.8 0.8 0.8 RG\n`;
+    stream += `0.5 w\n`;
+    stream += `${x1} ${y1} m ${x2} ${y1} l S\n`;
+    stream += 'BT\n';
+  };
+
+  // Company header
+  addText(data.company.name, leftMargin, y, 16, true);
+  y -= lineHeight + 4;
+  
+  const companyAddress = [
+    data.company.address_line1,
+    [data.company.city, data.company.state, data.company.zip_code].filter(Boolean).join(', ')
+  ].filter(Boolean).join(' | ');
+  if (companyAddress) {
+    addText(companyAddress, leftMargin, y, 9);
+    y -= lineHeight;
+  }
+  if (data.company.ein) {
+    addText(`EIN: ${data.company.ein}`, leftMargin, y, 9);
+    y -= lineHeight;
+  }
+  
+  // Title on right side
+  addText('EARNINGS STATEMENT', 400, 750, 14, true);
+  addText(`Pay Date: ${formatDate(data.pay_date)}`, 400, 736, 9);
+  addText(`Period: ${formatDate(data.pay_period_start)} - ${formatDate(data.pay_period_end)}`, 400, 724, 9);
+  
+  y -= sectionGap;
+  addLine(leftMargin, y, rightMargin);
+  y -= lineHeight + sectionGap;
+  
+  // Employee Information Section
+  addText('EMPLOYEE INFORMATION', leftMargin, y, 11, true);
+  y -= lineHeight + 2;
+  addText(`${data.employee.first_name} ${data.employee.last_name}`, leftMargin, y, 10, true);
+  y -= lineHeight;
+  
+  if (data.employee.employee_id_number) {
+    addText(`ID: ${data.employee.employee_id_number}`, leftMargin, y, 9);
+    y -= lineHeight;
+  }
+  if (data.employee.department) {
+    addText(`Department: ${data.employee.department}`, leftMargin, y, 9);
+    y -= lineHeight;
+  }
+  if (data.employee.ssn_last_four) {
+    addText(`SSN: XXX-XX-${data.employee.ssn_last_four}`, leftMargin, y, 9);
+    y -= lineHeight;
+  }
+  
+  const employeeAddress = [
+    data.employee.address_line1,
+    [data.employee.city, data.employee.state, data.employee.zip_code].filter(Boolean).join(', ')
+  ].filter(Boolean).join(', ');
+  if (employeeAddress) {
+    addText(employeeAddress, leftMargin, y, 9);
+    y -= lineHeight;
+  }
+  
+  y -= sectionGap;
+  addLine(leftMargin, y, rightMargin);
+  y -= lineHeight + sectionGap;
+  
+  // Earnings Section
+  addText('EARNINGS', leftMargin, y, 11, true);
+  y -= lineHeight + 4;
+  
+  // Table header
+  addText('Description', leftMargin, y, 9, true);
+  addText('Hours', 200, y, 9, true);
+  addText('Rate', 270, y, 9, true);
+  addText('Amount', 350, y, 9, true);
+  y -= lineHeight;
+  addLine(leftMargin, y + 4, 420);
+  y -= 4;
+  
+  // Regular pay
+  addText('Regular', leftMargin, y, 9);
+  addText(data.regular_hours.toFixed(2), 200, y, 9);
+  addText(formatCurrency(data.regular_rate), 270, y, 9);
+  addText(formatCurrency(data.regular_pay), 350, y, 9);
+  y -= lineHeight;
+  
+  // Overtime
+  if (data.overtime_hours > 0) {
+    addText('Overtime', leftMargin, y, 9);
+    addText(data.overtime_hours.toFixed(2), 200, y, 9);
+    addText(formatCurrency(data.overtime_rate), 270, y, 9);
+    addText(formatCurrency(data.overtime_pay), 350, y, 9);
+    y -= lineHeight;
+  }
+  
+  // Other earnings
+  if (data.bonus > 0) {
+    addText('Bonus', leftMargin, y, 9);
+    addText(formatCurrency(data.bonus), 350, y, 9);
+    y -= lineHeight;
+  }
+  if (data.commission > 0) {
+    addText('Commission', leftMargin, y, 9);
+    addText(formatCurrency(data.commission), 350, y, 9);
+    y -= lineHeight;
+  }
+  if (data.other_earnings > 0) {
+    addText('Other Earnings', leftMargin, y, 9);
+    addText(formatCurrency(data.other_earnings), 350, y, 9);
+    y -= lineHeight;
+  }
+  
+  addLine(leftMargin, y + 4, 420);
+  y -= 4;
+  addText('GROSS PAY', leftMargin, y, 10, true);
+  addText(formatCurrency(data.gross_pay), 350, y, 10, true);
+  y -= lineHeight + sectionGap;
+  
+  // Deductions Section (right side)
+  const deductionsY = y;
+  addText('DEDUCTIONS', 430, deductionsY, 11, true);
+  let dy = deductionsY - lineHeight - 4;
+  
+  addText('Description', 430, dy, 9, true);
+  addText('Amount', 530, dy, 9, true);
+  dy -= lineHeight;
+  addLine(430, dy + 4, rightMargin);
+  dy -= 4;
+  
+  addText('Federal Tax', 430, dy, 9);
+  addText(formatCurrency(data.federal_tax), 530, dy, 9);
+  dy -= lineHeight;
+  
+  addText('State Tax', 430, dy, 9);
+  addText(formatCurrency(data.state_tax), 530, dy, 9);
+  dy -= lineHeight;
+  
+  addText('Social Security', 430, dy, 9);
+  addText(formatCurrency(data.social_security), 530, dy, 9);
+  dy -= lineHeight;
+  
+  addText('Medicare', 430, dy, 9);
+  addText(formatCurrency(data.medicare), 530, dy, 9);
+  dy -= lineHeight;
+  
+  if (data.health_insurance > 0) {
+    addText('Health Insurance', 430, dy, 9);
+    addText(formatCurrency(data.health_insurance), 530, dy, 9);
+    dy -= lineHeight;
+  }
+  if (data.dental_insurance > 0) {
+    addText('Dental Insurance', 430, dy, 9);
+    addText(formatCurrency(data.dental_insurance), 530, dy, 9);
+    dy -= lineHeight;
+  }
+  if (data.vision_insurance > 0) {
+    addText('Vision Insurance', 430, dy, 9);
+    addText(formatCurrency(data.vision_insurance), 530, dy, 9);
+    dy -= lineHeight;
+  }
+  if (data.retirement_401k > 0) {
+    addText('401(k)', 430, dy, 9);
+    addText(formatCurrency(data.retirement_401k), 530, dy, 9);
+    dy -= lineHeight;
+  }
+  if (data.other_deductions > 0) {
+    addText('Other', 430, dy, 9);
+    addText(formatCurrency(data.other_deductions), 530, dy, 9);
+    dy -= lineHeight;
+  }
+  
+  addLine(430, dy + 4, rightMargin);
+  dy -= 4;
+  addText('TOTAL DEDUCTIONS', 430, dy, 10, true);
+  addText(formatCurrency(data.total_deductions), 530, dy, 10, true);
+  
+  // Net Pay Summary Box
+  y = Math.min(y, dy) - lineHeight * 3;
+  
+  // Draw summary box background
+  stream += 'ET\n';
+  stream += '0.1 0.2 0.4 rg\n'; // Dark blue
+  stream += `${leftMargin} ${y - 50} ${rightMargin - leftMargin} 60 re f\n`;
+  stream += 'BT\n';
+  
+  // White text for summary
+  stream += '1 1 1 rg\n';
+  addText('PAY SUMMARY', leftMargin + 10, y, 12, true);
+  y -= lineHeight + 4;
+  addText(`Gross Pay: ${formatCurrency(data.gross_pay)}`, leftMargin + 10, y, 10);
+  addText(`Deductions: -${formatCurrency(data.total_deductions)}`, 250, y, 10);
+  y -= lineHeight + 4;
+  addText(`NET PAY: ${formatCurrency(data.net_pay)}`, leftMargin + 10, y, 14, true);
+  
+  // Reset to black
+  stream += '0 0 0 rg\n';
+  y -= lineHeight * 3;
+  
+  // YTD Summary
+  addText('YEAR-TO-DATE SUMMARY', leftMargin, y, 11, true);
+  y -= lineHeight + 4;
+  
+  addText(`YTD Gross: ${formatCurrency(data.ytd_gross_pay)}`, leftMargin, y, 9);
+  addText(`YTD Federal Tax: ${formatCurrency(data.ytd_federal_tax)}`, 200, y, 9);
+  addText(`YTD State Tax: ${formatCurrency(data.ytd_state_tax)}`, 370, y, 9);
+  y -= lineHeight;
+  
+  addText(`YTD Soc Sec: ${formatCurrency(data.ytd_social_security)}`, leftMargin, y, 9);
+  addText(`YTD Medicare: ${formatCurrency(data.ytd_medicare)}`, 200, y, 9);
+  addText(`YTD Net Pay: ${formatCurrency(data.ytd_net_pay)}`, 370, y, 9);
+  y -= lineHeight + sectionGap;
+  
+  // Footer
+  addLine(leftMargin, y, rightMargin);
+  y -= lineHeight;
+  stream += '0.5 0.5 0.5 rg\n';
+  addText('This is a computer-generated document. No signature is required.', leftMargin, y, 8);
+  y -= lineHeight;
+  addText(`Generated: ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`, leftMargin, y, 8);
+  
+  stream += 'ET\n';
+  return stream;
 }
 
 serve(async (req) => {
@@ -364,16 +639,16 @@ serve(async (req) => {
         ytd_net_pay: paystub.ytd_net_pay || 0,
       };
 
-      // Generate HTML content
-      const htmlContent = generatePdfContent(paystubData);
+      // Generate actual PDF bytes
+      const pdfBytes = generatePdfBytes(paystubData);
       
-      // Store as HTML file (can be printed to PDF by browser)
-      const fileName = `${profile.company_id}/${paystub.employees.last_name}_${paystub.employees.first_name}_${paystub.pay_date}.html`;
+      // Store as PDF file
+      const fileName = `${profile.company_id}/${paystub.employees.last_name}_${paystub.employees.first_name}_${paystub.pay_date}.pdf`;
       
       const { error: uploadError } = await supabase.storage
         .from('paystubs')
-        .upload(fileName, htmlContent, {
-          contentType: 'text/html',
+        .upload(fileName, pdfBytes, {
+          contentType: 'application/pdf',
           upsert: true,
         });
 
