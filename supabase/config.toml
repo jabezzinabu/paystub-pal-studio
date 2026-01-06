@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.parse-paystub-pdf]
 verify_jwt = false
+
+[functions.parse-spreadsheet]
+verify_jwt = false

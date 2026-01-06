@@ -1,91 +1,32 @@
-import { useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '@/lib/auth';
+import { Link } from 'react-router-dom';
 import { useCompany } from '@/hooks/useCompany';
 import { useEmployees } from '@/hooks/useEmployees';
 import { usePaystubs } from '@/hooks/usePaystubs';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { 
   FileText, 
   Users, 
   Download, 
   Upload, 
-  Building2, 
-  LogOut,
   ArrowRight,
   FileSpreadsheet,
   History
 } from 'lucide-react';
 
 export default function Dashboard() {
-  const { user, loading: authLoading, signOut } = useAuth();
-  const { data: company, isLoading: companyLoading } = useCompany();
+  const { data: company } = useCompany();
   const { data: employees, isLoading: employeesLoading } = useEmployees();
   const { data: paystubs, isLoading: paystubsLoading } = usePaystubs();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!authLoading && !user) {
-      navigate('/auth');
-    }
-  }, [user, authLoading, navigate]);
-
-  useEffect(() => {
-    if (!authLoading && user && !companyLoading && !company) {
-      navigate('/onboarding');
-    }
-  }, [user, authLoading, company, companyLoading, navigate]);
-
-  if (authLoading || companyLoading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
-          <Skeleton className="h-12 w-64 mb-8" />
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {[1, 2, 3, 4].map(i => (
-              <Skeleton key={i} className="h-32" />
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   const activeEmployees = employees?.filter(e => e.is_active) || [];
   const recentPaystubs = paystubs?.slice(0, 5) || [];
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-              <FileText className="h-6 w-6 text-primary-foreground" />
-            </div>
-            <div>
-              <h1 className="font-bold text-lg text-foreground">PayStub Pro</h1>
-              <p className="text-sm text-muted-foreground">{company?.name}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <Link to="/settings">
-              <Button variant="ghost" size="sm">
-                <Building2 className="h-4 w-4 mr-2" />
-                Settings
-              </Button>
-            </Link>
-            <Button variant="ghost" size="sm" onClick={() => signOut()}>
-              <LogOut className="h-4 w-4 mr-2" />
-              Sign Out
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8">
+    <DashboardLayout>
+      <div className="container mx-auto px-4 py-8">
         {/* Stats */}
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
           <Card>
@@ -287,7 +228,7 @@ export default function Dashboard() {
             )}
           </CardContent>
         </Card>
-      </main>
-    </div>
+      </div>
+    </DashboardLayout>
   );
 }
