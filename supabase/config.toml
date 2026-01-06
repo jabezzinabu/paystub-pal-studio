@@ -1,1 +1,7 @@
 project_id = "eqttmvlyfcdwchabflsm"
+
+[functions.generate-pdf]
+verify_jwt = false
+
+[functions.generate-zip]
+verify_jwt = false

@@ -10,6 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useCompany } from '@/hooks/useCompany';
 import { useBulkCreateEmployees } from '@/hooks/useEmployees';
 import { useCreatePaystubs } from '@/hooks/usePaystubs';
+import { useGeneratePdf } from '@/hooks/useGeneratePdf';
 import { 
   ArrowLeft, 
   Upload, 
@@ -119,6 +120,7 @@ export default function Generate() {
   const { data: company } = useCompany();
   const bulkCreateEmployees = useBulkCreateEmployees();
   const createPaystubs = useCreatePaystubs();
+  const generatePdf = useGeneratePdf();
 
   const parseExcelDate = (value: any): string => {
     if (!value) return '';
@@ -347,14 +349,21 @@ export default function Generate() {
       });
 
       setProgress(60);
-      await createPaystubs.mutateAsync(paystubData);
+      const createdPaystubs = await createPaystubs.mutateAsync(paystubData);
+      
+      // Generate PDFs
+      setProgress(80);
+      if (createdPaystubs && createdPaystubs.length > 0) {
+        await generatePdf.mutateAsync(createdPaystubs.map((p: any) => p.id));
+      }
+      
       setProgress(100);
       setGeneratedCount(parsedData.length);
       setStep('complete');
 
       toast({
         title: 'Paystubs generated!',
-        description: `Successfully created ${parsedData.length} paystubs.`,
+        description: `Successfully created ${parsedData.length} paystubs with PDFs.`,
       });
     } catch (error: any) {
       toast({

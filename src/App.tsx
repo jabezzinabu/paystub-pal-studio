@@ -12,6 +12,7 @@ import Template from "./pages/Template";
 import Generate from "./pages/Generate";
 import Employees from "./pages/Employees";
 import History from "./pages/History";
+import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -32,6 +33,7 @@ const App = () => (
             <Route path="/generate" element={<Generate />} />
             <Route path="/employees" element={<Employees />} />
             <Route path="/history" element={<History />} />
+            <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
