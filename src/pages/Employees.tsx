@@ -1,22 +1,40 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { useCompany } from '@/hooks/useCompany';
-import { useEmployees } from '@/hooks/useEmployees';
+import { useEmployees, useBulkDeleteEmployees } from '@/hooks/useEmployees';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Users, Eye, Upload } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ArrowLeft, Users, Eye, Upload, Pencil, Trash2, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
+import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 export default function Employees() {
   const { user, loading: authLoading } = useAuth();
   const { data: company, isLoading: companyLoading } = useCompany();
   const { data: employees, isLoading } = useEmployees();
+  const bulkDeleteEmployees = useBulkDeleteEmployees();
   const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const [editMode, setEditMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   // Fetch latest YTD data for all employees
   const { data: ytdData } = useQuery({
@@ -58,6 +76,45 @@ export default function Employees() {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
   };
 
+  const toggleSelectAll = () => {
+    if (!employees) return;
+    if (selectedIds.length === employees.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(employees.map(e => e.id));
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
+  };
+
+  const handleExitEditMode = () => {
+    setEditMode(false);
+    setSelectedIds([]);
+  };
+
+  const handleDelete = async () => {
+    try {
+      await bulkDeleteEmployees.mutateAsync(selectedIds);
+      toast({
+        title: 'Employees deleted',
+        description: `Successfully deleted ${selectedIds.length} employee(s).`,
+      });
+      setSelectedIds([]);
+      setEditMode(false);
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to delete employees. They may have associated paystubs.',
+        variant: 'destructive',
+      });
+    }
+    setDeleteDialogOpen(false);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
@@ -68,9 +125,34 @@ export default function Employees() {
               Back to Dashboard
             </Button>
           </Link>
-          <Button onClick={() => navigate('/import')}>
-            <Upload className="mr-2 h-4 w-4" /> Import from PDF
-          </Button>
+          <div className="flex gap-2">
+            {editMode ? (
+              <>
+                <Button 
+                  variant="destructive" 
+                  size="sm" 
+                  disabled={selectedIds.length === 0}
+                  onClick={() => setDeleteDialogOpen(true)}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete ({selectedIds.length})
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleExitEditMode}>
+                  <X className="mr-2 h-4 w-4" />
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => setEditMode(true)}>
+                  <Pencil className="mr-2 h-4 w-4" /> Edit
+                </Button>
+                <Button onClick={() => navigate('/import')}>
+                  <Upload className="mr-2 h-4 w-4" /> Import from PDF
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -107,21 +189,37 @@ export default function Employees() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    {editMode && (
+                      <TableHead className="w-12">
+                        <Checkbox 
+                          checked={selectedIds.length === employees.length}
+                          onCheckedChange={toggleSelectAll}
+                        />
+                      </TableHead>
+                    )}
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Department</TableHead>
                     <TableHead className="text-right">YTD Gross</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    {!editMode && <TableHead className="text-right">Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {employees.map(emp => (
                     <TableRow 
                       key={emp.id} 
-                      className="cursor-pointer hover:bg-muted/50"
-                      onClick={() => navigate(`/employees/${emp.id}`)}
+                      className={`${editMode ? '' : 'cursor-pointer hover:bg-muted/50'} ${selectedIds.includes(emp.id) ? 'bg-muted/50' : ''}`}
+                      onClick={() => !editMode && navigate(`/employees/${emp.id}`)}
                     >
+                      {editMode && (
+                        <TableCell onClick={e => e.stopPropagation()}>
+                          <Checkbox 
+                            checked={selectedIds.includes(emp.id)}
+                            onCheckedChange={() => toggleSelect(emp.id)}
+                          />
+                        </TableCell>
+                      )}
                       <TableCell className="font-medium">
                         {emp.first_name} {emp.last_name}
                       </TableCell>
@@ -135,18 +233,20 @@ export default function Employees() {
                           {emp.is_active ? 'Active' : 'Inactive'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
-                        <Button 
-                          variant="ghost" 
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/employees/${emp.id}`);
-                          }}
-                        >
-                          <Eye className="h-4 w-4 mr-1" /> View
-                        </Button>
-                      </TableCell>
+                      {!editMode && (
+                        <TableCell className="text-right">
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/employees/${emp.id}`);
+                            }}
+                          >
+                            <Eye className="h-4 w-4 mr-1" /> View
+                          </Button>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -155,6 +255,26 @@ export default function Employees() {
           </CardContent>
         </Card>
       </main>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selectedIds.length} employee(s)?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the selected employees and remove their data from the system.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
