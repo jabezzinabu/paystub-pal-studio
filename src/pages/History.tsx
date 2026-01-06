@@ -59,12 +59,18 @@ export default function History() {
   };
 
   const handleDownloadPdf = async (paystubId: string, pdfUrl: string | null, forceRegenerate: boolean = false) => {
-    // Always regenerate to ensure proper PDF format (not HTML)
     setGeneratingIds(prev => new Set(prev).add(paystubId));
     try {
       const result = await generatePdf.mutateAsync([paystubId]);
       if (result.results?.[0]?.pdf_url) {
-        window.open(result.results[0].pdf_url, '_blank');
+        // Use anchor click to avoid popup blockers
+        const link = document.createElement('a');
+        link.href = result.results[0].pdf_url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
       }
       toast({ title: 'PDF downloaded' });
     } catch (error: any) {
