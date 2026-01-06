@@ -135,6 +135,41 @@ export function useCreateYtdImport() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ytd-imports'] });
       queryClient.invalidateQueries({ queryKey: ['employees'] });
+      queryClient.invalidateQueries({ queryKey: ['employees-ytd-summary'] });
+    },
+  });
+}
+
+export function useUpdateYtdImport() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, ...updateData }: {
+      id: string;
+      import_date?: string;
+      ytd_gross_pay?: number;
+      ytd_federal_tax?: number;
+      ytd_state_tax?: number;
+      ytd_local_tax?: number;
+      ytd_social_security?: number;
+      ytd_medicare?: number;
+      ytd_other_deductions?: number;
+      ytd_net_pay?: number;
+      notes?: string;
+    }) => {
+      const { data, error } = await supabase
+        .from('employee_ytd_imports')
+        .update(updateData)
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['ytd-imports'] });
+      queryClient.invalidateQueries({ queryKey: ['employees-ytd-summary'] });
     },
   });
 }
