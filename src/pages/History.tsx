@@ -71,19 +71,23 @@ export default function History() {
       // Download via backend function so extensions/popup blockers don't block it
       const { data, error } = await supabase.functions.invoke('download-paystub-pdf', {
         body: { paystub_id: paystubId },
-        // supabase-js supports responseType, but TS typings can lag behind
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        responseType: 'blob' as any,
-      } as any);
+      });
 
       if (error) throw error;
-      if (!data) throw new Error('No PDF received');
+      if (!data?.pdf_base64) throw new Error('No PDF received');
 
-      const blob = data as Blob;
+      // Decode base64 to blob
+      const binaryString = atob(data.pdf_base64);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = filename || `paystub-${paystubId}.pdf`;
+      a.download = data.filename || filename || `paystub-${paystubId}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
