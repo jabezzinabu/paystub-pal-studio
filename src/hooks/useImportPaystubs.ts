@@ -370,6 +370,7 @@ export function useBulkImport() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] });
       queryClient.invalidateQueries({ queryKey: ['ytd-imports'] });
+      queryClient.invalidateQueries({ queryKey: ['employees-ytd-summary'] });
     },
   });
 }
