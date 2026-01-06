@@ -14,6 +14,7 @@ import Employees from "./pages/Employees";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
 import ImportPaystubs from "./pages/ImportPaystubs";
+import EmployeeDetail from "./pages/EmployeeDetail";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -33,6 +34,7 @@ const App = () => (
             <Route path="/template" element={<Template />} />
             <Route path="/generate" element={<Generate />} />
             <Route path="/employees" element={<Employees />} />
+            <Route path="/employees/:id" element={<EmployeeDetail />} />
             <Route path="/history" element={<History />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/import" element={<ImportPaystubs />} />
