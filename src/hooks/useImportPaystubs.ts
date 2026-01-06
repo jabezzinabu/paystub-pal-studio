@@ -192,27 +192,28 @@ export function useBulkImport() {
             results.updated++;
           }
 
-          // Calculate adjusted YTD values
-          let ytdGrossPay = emp.ytd_gross_pay;
-          let ytdFederalTax = emp.ytd_federal_tax;
-          let ytdStateTax = emp.ytd_state_tax;
-          let ytdLocalTax = emp.ytd_local_tax;
-          let ytdSocialSecurity = emp.ytd_social_security;
-          let ytdMedicare = emp.ytd_medicare;
-          let ytdOtherDeductions = emp.ytd_other_deductions;
-          let ytdNetPay = emp.ytd_net_pay;
+          // Calculate adjusted YTD values - ensure all values are numbers, default to 0
+          let ytdGrossPay = Number(emp.ytd_gross_pay) || 0;
+          let ytdFederalTax = Number(emp.ytd_federal_tax) || 0;
+          let ytdStateTax = Number(emp.ytd_state_tax) || 0;
+          let ytdLocalTax = Number(emp.ytd_local_tax) || 0;
+          let ytdSocialSecurity = Number(emp.ytd_social_security) || 0;
+          let ytdMedicare = Number(emp.ytd_medicare) || 0;
+          let ytdOtherDeductions = Number(emp.ytd_other_deductions) || 0;
+          let ytdNetPay = Number(emp.ytd_net_pay) || 0;
 
           if (emp.adjustments) {
             for (const adj of emp.adjustments) {
+              const amount = Number(adj.amount) || 0;
               switch (adj.field) {
-                case 'ytd_gross_pay': ytdGrossPay += adj.amount; break;
-                case 'ytd_federal_tax': ytdFederalTax += adj.amount; break;
-                case 'ytd_state_tax': ytdStateTax += adj.amount; break;
-                case 'ytd_local_tax': ytdLocalTax += adj.amount; break;
-                case 'ytd_social_security': ytdSocialSecurity += adj.amount; break;
-                case 'ytd_medicare': ytdMedicare += adj.amount; break;
-                case 'ytd_other_deductions': ytdOtherDeductions += adj.amount; break;
-                case 'ytd_net_pay': ytdNetPay += adj.amount; break;
+                case 'ytd_gross_pay': ytdGrossPay += amount; break;
+                case 'ytd_federal_tax': ytdFederalTax += amount; break;
+                case 'ytd_state_tax': ytdStateTax += amount; break;
+                case 'ytd_local_tax': ytdLocalTax += amount; break;
+                case 'ytd_social_security': ytdSocialSecurity += amount; break;
+                case 'ytd_medicare': ytdMedicare += amount; break;
+                case 'ytd_other_deductions': ytdOtherDeductions += amount; break;
+                case 'ytd_net_pay': ytdNetPay += amount; break;
               }
             }
           }
