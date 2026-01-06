@@ -32,17 +32,6 @@ export default function ImportPaystubs() {
   const [importDate, setImportDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [importResults, setImportResults] = useState<{ created: number; updated: number; ytdImported: number; errors: string[] } | null>(null);
 
-  // Auth redirect
-  if (!authLoading && !user) {
-    navigate('/auth');
-    return null;
-  }
-
-  if (!companyLoading && !company) {
-    navigate('/onboarding');
-    return null;
-  }
-
   const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -87,6 +76,16 @@ export default function ImportPaystubs() {
     }
   }, []);
 
+  // Auth redirect - must be after all hooks
+  if (!authLoading && !user) {
+    navigate('/auth');
+    return null;
+  }
+
+  if (!companyLoading && !company) {
+    navigate('/onboarding');
+    return null;
+  }
   const handleImport = async () => {
     if (employees.length === 0) return;
 
