@@ -6,23 +6,44 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Plus, AlertCircle, CheckCircle2 } from 'lucide-react';
-import type { ExtractedEmployee } from '@/hooks/useImportPaystubs';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Plus, AlertCircle, CheckCircle2, Calculator, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
+import type { ExtractedEmployee, ImportMode } from '@/hooks/useImportPaystubs';
 import type { Employee } from '@/hooks/useEmployees';
+import { calculateTaxesForEmployee } from '@/hooks/useGenerateFromImport';
+import { getSupportedStates } from '@/lib/taxCalculator';
 
 interface ImportReviewTableProps {
   employees: ExtractedEmployee[];
   existingEmployees: Employee[];
   onChange: (employees: ExtractedEmployee[]) => void;
+  importMode?: ImportMode;
+  payDate?: string;
 }
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
 };
 
-export function ImportReviewTable({ employees, existingEmployees, onChange }: ImportReviewTableProps) {
+const FILING_STATUSES = [
+  { value: 'single', label: 'Single' },
+  { value: 'married_filing_jointly', label: 'Married Filing Jointly' },
+  { value: 'married_filing_separately', label: 'Married Filing Separately' },
+  { value: 'head_of_household', label: 'Head of Household' },
+];
+
+export function ImportReviewTable({ 
+  employees, 
+  existingEmployees, 
+  onChange, 
+  importMode = 'ytd',
+  payDate 
+}: ImportReviewTableProps) {
   const [adjustmentDialog, setAdjustmentDialog] = useState<{ index: number; isOpen: boolean }>({ index: -1, isOpen: false });
   const [newAdjustment, setNewAdjustment] = useState({ field: 'ytd_gross_pay', amount: 0, note: '' });
+  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
+  
+  const states = getSupportedStates();
 
   const updateEmployee = (index: number, updates: Partial<ExtractedEmployee>) => {
     const updated = [...employees];
@@ -44,6 +65,46 @@ export function ImportReviewTable({ employees, existingEmployees, onChange }: Im
     updateEmployee(empIndex, { adjustments });
   };
 
+  const toggleRow = (index: number) => {
+    const newExpanded = new Set(expandedRows);
+    if (newExpanded.has(index)) {
+      newExpanded.delete(index);
+    } else {
+      newExpanded.add(index);
+    }
+    setExpandedRows(newExpanded);
+  };
+
+  const calculateTaxesForEmp = (index: number) => {
+    const emp = employees[index];
+    const date = payDate ? new Date(payDate) : new Date();
+    
+    // Get employee data from matched employee if exists
+    const matchedEmp = existingEmployees.find(e => e.id === emp.matched_employee_id);
+    
+    const result = calculateTaxesForEmployee(emp, date, {
+      state: emp.state || matchedEmp?.state || 'TX',
+      filing_status: emp.filing_status || matchedEmp?.filing_status as any || 'single',
+      pay_frequency: emp.pay_frequency || matchedEmp?.pay_frequency as any || 'bi-weekly',
+      federal_allowances: emp.federal_allowances ?? matchedEmp?.federal_allowances ?? 0,
+      state_allowances: emp.state_allowances ?? matchedEmp?.state_allowances ?? 0,
+    });
+
+    updateEmployee(index, {
+      current_federal_tax: result.federalTax,
+      current_state_tax: result.stateTax,
+      current_social_security: result.socialSecurity,
+      current_medicare: result.medicare,
+      use_calculated_taxes: true,
+    });
+  };
+
+  const calculateAllTaxes = () => {
+    employees.forEach((_, index) => {
+      calculateTaxesForEmp(index);
+    });
+  };
+
   const getConfidenceBadge = (confidence: number) => {
     if (confidence >= 0.9) return <Badge variant="default" className="bg-green-500"><CheckCircle2 className="w-3 h-3 mr-1" />High</Badge>;
     if (confidence >= 0.7) return <Badge variant="secondary">Medium</Badge>;
@@ -61,6 +122,16 @@ export function ImportReviewTable({ employees, existingEmployees, onChange }: Im
     { key: 'ytd_net_pay', label: 'YTD Net' },
   ];
 
+  const currentFields = [
+    { key: 'current_gross_pay', label: 'Gross Pay' },
+    { key: 'current_federal_tax', label: 'Federal Tax' },
+    { key: 'current_state_tax', label: 'State Tax' },
+    { key: 'current_social_security', label: 'Social Security' },
+    { key: 'current_medicare', label: 'Medicare' },
+    { key: 'current_other_deductions', label: 'Other Ded.' },
+    { key: 'current_net_pay', label: 'Net Pay' },
+  ];
+
   // Check if any employee has missing YTD data
   const hasEmptyYtdData = employees.some(emp => 
     emp.ytd_gross_pay === 0 && emp.ytd_federal_tax === 0 && emp.ytd_net_pay === 0
@@ -71,6 +142,191 @@ export function ImportReviewTable({ employees, existingEmployees, onChange }: Im
     return allZero;
   };
 
+  // For generate mode, show a different view
+  if (importMode === 'generate') {
+    return (
+      <div className="space-y-4">
+        {/* Calculate All Taxes Button */}
+        <div className="flex justify-end">
+          <Button onClick={calculateAllTaxes} variant="outline" size="sm">
+            <Calculator className="w-4 h-4 mr-2" />
+            Calculate All Taxes
+          </Button>
+        </div>
+
+        {employees.map((emp, index) => {
+          const isExpanded = expandedRows.has(index);
+          const matchedEmp = existingEmployees.find(e => e.id === emp.matched_employee_id);
+          const hasExistingYtd = !!emp.existing_ytd;
+          
+          // Calculate projected YTD
+          const projectedYtd = {
+            gross: (emp.existing_ytd?.ytd_gross_pay || 0) + emp.current_gross_pay,
+            federal: (emp.existing_ytd?.ytd_federal_tax || 0) + emp.current_federal_tax,
+            state: (emp.existing_ytd?.ytd_state_tax || 0) + emp.current_state_tax,
+            ss: (emp.existing_ytd?.ytd_social_security || 0) + emp.current_social_security,
+            medicare: (emp.existing_ytd?.ytd_medicare || 0) + emp.current_medicare,
+          };
+
+          return (
+            <Collapsible key={index} open={isExpanded} onOpenChange={() => toggleRow(index)}>
+              <div className={`border rounded-lg ${emp.confidence < 0.7 ? 'border-yellow-400' : 'border-border'} ${!hasExistingYtd && emp.matched_employee_id ? 'bg-yellow-50 dark:bg-yellow-900/10' : ''}`}>
+                {/* Header Row */}
+                <CollapsibleTrigger className="w-full">
+                  <div className="flex items-center justify-between p-4 hover:bg-muted/50">
+                    <div className="flex items-center gap-4">
+                      {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                      <div className="text-left">
+                        <div className="font-medium">{emp.first_name} {emp.last_name}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {emp.employee_id_number && `ID: ${emp.employee_id_number}`}
+                          {emp.department && ` • ${emp.department}`}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <div className="text-right">
+                        <div className="text-sm text-muted-foreground">Gross Pay</div>
+                        <div className="font-semibold">{formatCurrency(emp.current_gross_pay)}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm text-muted-foreground">Net Pay</div>
+                        <div className="font-semibold text-green-600">{formatCurrency(emp.current_gross_pay - emp.current_federal_tax - emp.current_state_tax - emp.current_social_security - emp.current_medicare - emp.current_other_deductions)}</div>
+                      </div>
+                      {emp.use_calculated_taxes && (
+                        <Badge variant="secondary" className="bg-blue-100 text-blue-700">
+                          <Sparkles className="w-3 h-3 mr-1" /> Calculated
+                        </Badge>
+                      )}
+                      {getConfidenceBadge(emp.confidence)}
+                    </div>
+                  </div>
+                </CollapsibleTrigger>
+
+                {/* Expanded Content */}
+                <CollapsibleContent>
+                  <div className="border-t p-4 space-y-4">
+                    {/* Employee Match & Tax Settings */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                      <div>
+                        <Label className="text-xs">Match Employee</Label>
+                        <Select
+                          value={emp.matched_employee_id || 'new'}
+                          onValueChange={(value) => updateEmployee(index, { 
+                            matched_employee_id: value === 'new' ? undefined : value 
+                          })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Create new" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="new">+ Create new employee</SelectItem>
+                            {existingEmployees.map(existing => (
+                              <SelectItem key={existing.id} value={existing.id}>
+                                {existing.first_name} {existing.last_name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label className="text-xs">State</Label>
+                        <Select
+                          value={emp.state || matchedEmp?.state || 'TX'}
+                          onValueChange={(value) => updateEmployee(index, { state: value })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {states.map(s => (
+                              <SelectItem key={s.code} value={s.code}>
+                                {s.code} - {s.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label className="text-xs">Filing Status</Label>
+                        <Select
+                          value={emp.filing_status || matchedEmp?.filing_status || 'single'}
+                          onValueChange={(value) => updateEmployee(index, { filing_status: value as any })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {FILING_STATUSES.map(fs => (
+                              <SelectItem key={fs.value} value={fs.value}>{fs.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex items-end">
+                        <Button onClick={() => calculateTaxesForEmp(index)} variant="outline" size="sm" className="w-full">
+                          <Calculator className="w-4 h-4 mr-2" />
+                          Calculate Taxes
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Current Period Values */}
+                    <div>
+                      <h4 className="text-sm font-medium mb-2">Current Period</h4>
+                      <div className="grid grid-cols-2 md:grid-cols-7 gap-2">
+                        {currentFields.map(f => (
+                          <div key={f.key}>
+                            <Label className="text-xs text-muted-foreground">{f.label}</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              className="h-8 text-sm"
+                              value={emp[f.key as keyof ExtractedEmployee] as number}
+                              onChange={(e) => updateEmployee(index, { [f.key]: parseFloat(e.target.value) || 0 })}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* YTD Cross-Reference */}
+                    <div className="bg-muted/50 rounded-lg p-3">
+                      <h4 className="text-sm font-medium mb-2">YTD Summary</h4>
+                      {!hasExistingYtd && emp.matched_employee_id && (
+                        <div className="mb-2 p-2 bg-yellow-100 dark:bg-yellow-900/20 rounded text-xs text-yellow-700 dark:text-yellow-300">
+                          ⚠️ No previous YTD records found. Starting from $0.
+                        </div>
+                      )}
+                      <div className="grid grid-cols-3 gap-4 text-sm">
+                        <div>
+                          <div className="text-xs text-muted-foreground mb-1">Previous YTD</div>
+                          <div>Gross: {formatCurrency(emp.existing_ytd?.ytd_gross_pay || 0)}</div>
+                          <div>Fed Tax: {formatCurrency(emp.existing_ytd?.ytd_federal_tax || 0)}</div>
+                        </div>
+                        <div>
+                          <div className="text-xs text-muted-foreground mb-1">+ Current Period</div>
+                          <div>Gross: {formatCurrency(emp.current_gross_pay)}</div>
+                          <div>Fed Tax: {formatCurrency(emp.current_federal_tax)}</div>
+                        </div>
+                        <div className="font-medium">
+                          <div className="text-xs text-muted-foreground mb-1">= New YTD</div>
+                          <div>Gross: {formatCurrency(projectedYtd.gross)}</div>
+                          <div>Fed Tax: {formatCurrency(projectedYtd.federal)}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </CollapsibleContent>
+              </div>
+            </Collapsible>
+          );
+        })}
+      </div>
+    );
+  }
+
+  // Original table view for YTD and Period modes
   return (
     <div className="overflow-x-auto">
       {hasEmptyYtdData && (
