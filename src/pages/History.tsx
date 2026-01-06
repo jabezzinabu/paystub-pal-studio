@@ -58,23 +58,40 @@ export default function History() {
     }
   };
 
-  const handleDownloadPdf = async (paystubId: string, pdfUrl: string | null, forceRegenerate: boolean = false) => {
+  const handleDownloadPdf = async (
+    paystubId: string,
+    _pdfUrl: string | null,
+    filename?: string
+  ) => {
     setGeneratingIds(prev => new Set(prev).add(paystubId));
     try {
-      const result = await generatePdf.mutateAsync([paystubId]);
-      if (result.results?.[0]?.pdf_url) {
-        // Use anchor click to avoid popup blockers
-        const link = document.createElement('a');
-        link.href = result.results[0].pdf_url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      }
+      // Ensure the latest PDF exists in storage
+      await generatePdf.mutateAsync([paystubId]);
+
+      // Download via backend function so extensions/popup blockers don't block it
+      const { data, error } = await supabase.functions.invoke('download-paystub-pdf', {
+        body: { paystub_id: paystubId },
+        // supabase-js supports responseType, but TS typings can lag behind
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        responseType: 'blob' as any,
+      } as any);
+
+      if (error) throw error;
+      if (!data) throw new Error('No PDF received');
+
+      const blob = data as Blob;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename || `paystub-${paystubId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
       toast({ title: 'PDF downloaded' });
     } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error generating PDF', description: error.message });
+      toast({ variant: 'destructive', title: 'Error downloading PDF', description: error.message });
     } finally {
       setGeneratingIds(prev => {
         const newSet = new Set(prev);
@@ -86,7 +103,8 @@ export default function History() {
 
   const handlePreviewDownload = async () => {
     if (!previewPaystub) return;
-    await handleDownloadPdf(previewPaystub.id, previewPaystub.pdf_url);
+    const filename = `${previewPaystub.employees.last_name}_${previewPaystub.employees.first_name}_${previewPaystub.pay_date}.pdf`;
+    await handleDownloadPdf(previewPaystub.id, previewPaystub.pdf_url, filename);
   };
 
   const handleBulkDownload = async () => {
@@ -234,7 +252,11 @@ export default function History() {
                           <Button 
                             variant="ghost" 
                             size="sm"
-                            onClick={() => handleDownloadPdf(stub.id, stub.pdf_url)}
+                            onClick={() => handleDownloadPdf(
+                              stub.id,
+                              stub.pdf_url,
+                              `${stub.employees.last_name}_${stub.employees.first_name}_${stub.pay_date}.pdf`
+                            )}
                             disabled={generatingIds.has(stub.id)}
                           >
                             {generatingIds.has(stub.id) ? (
