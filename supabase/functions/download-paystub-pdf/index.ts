@@ -90,6 +90,14 @@ serve(async (req) => {
     }
 
     const ab = await fileBlob.arrayBuffer();
+    const bytes = new Uint8Array(ab);
+    
+    // Convert to base64 for JSON response
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    const base64 = btoa(binary);
 
     const emp = Array.isArray(paystub.employees) ? paystub.employees[0] : paystub.employees;
     const first = emp?.first_name ?? "Employee";
@@ -97,13 +105,11 @@ serve(async (req) => {
     const safeDate = String(paystub.pay_date ?? "").slice(0, 10);
     const filename = `${last}_${first}_${safeDate}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "_");
 
-    return new Response(ab, {
-      headers: {
-        ...corsHeaders,
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        "Cache-Control": "no-store",
-      },
+    return new Response(JSON.stringify({ 
+      pdf_base64: base64,
+      filename 
+    }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Unknown error";
