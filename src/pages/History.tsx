@@ -6,6 +6,7 @@ import { usePaystubs, PaystubWithEmployee } from '@/hooks/usePaystubs';
 import { useGeneratePdf } from '@/hooks/useGeneratePdf';
 import { useDownloadZip } from '@/hooks/useDownloadZip';
 import { supabase } from '@/integrations/supabase/client';
+import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -14,7 +15,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { PaystubPreviewModal } from '@/components/PaystubPreviewModal';
 import { 
-  ArrowLeft, 
   FileText, 
   History as HistoryIcon, 
   Download, 
@@ -131,19 +131,8 @@ export default function History() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
-          <Link to="/dashboard">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Dashboard
-            </Button>
-          </Link>
-        </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8 max-w-6xl">
+    <DashboardLayout>
+      <div className="max-w-6xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-4">
             <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -267,7 +256,7 @@ export default function History() {
             )}
           </CardContent>
         </Card>
-      </main>
+      </div>
 
       <PaystubPreviewModal
         paystub={previewPaystub}
@@ -277,6 +266,6 @@ export default function History() {
         onDownload={handlePreviewDownload}
         isDownloading={previewPaystub ? generatingIds.has(previewPaystub.id) : false}
       />
-    </div>
+    </DashboardLayout>
   );
 }

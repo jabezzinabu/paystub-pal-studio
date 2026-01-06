@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/auth';
 import { useCompany } from '@/hooks/useCompany';
 import { useEmployees } from '@/hooks/useEmployees';
 import { useParsePdf, useBulkImport, useYtdImports, type ExtractedEmployee, type ParsedPdfResult, type ImportMode } from '@/hooks/useImportPaystubs';
-import { NavLink } from '@/components/NavLink';
+import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -178,22 +178,8 @@ export default function ImportPaystubs() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <h1 className="text-xl font-bold text-primary">PayStub Pro</h1>
-            <nav className="hidden md:flex items-center gap-4">
-              <NavLink to="/dashboard">Dashboard</NavLink>
-              <NavLink to="/employees">Employees</NavLink>
-              <NavLink to="/generate">Generate</NavLink>
-              <NavLink to="/history">History</NavLink>
-            </nav>
-          </div>
-        </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8 max-w-5xl">
+    <DashboardLayout>
+      <div className="max-w-5xl mx-auto">
         <div className="mb-6">
           <Button variant="ghost" onClick={() => navigate('/employees')} className="mb-2">
             <ArrowLeft className="w-4 h-4 mr-2" /> Back to Employees
@@ -439,7 +425,7 @@ export default function ImportPaystubs() {
             </CardContent>
           </Card>
         )}
-      </main>
-    </div>
+      </div>
+    </DashboardLayout>
   );
 }

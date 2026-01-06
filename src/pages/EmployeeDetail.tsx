@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/hooks/useCompany";
 import { useEmployees, useUpdateEmployee } from "@/hooks/useEmployees";
 import { useYtdImports, useCreateYtdImport, useUpdateYtdImport } from "@/hooks/useImportPaystubs";
+import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -47,12 +48,12 @@ export default function EmployeeDetail() {
 
   if (!employee) {
     return (
-      <div className="min-h-screen bg-background p-8">
+      <DashboardLayout>
         <Button variant="ghost" onClick={() => navigate('/employees')} className="mb-6">
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Employees
         </Button>
         <p className="text-muted-foreground">Employee not found.</p>
-      </div>
+      </DashboardLayout>
     );
   }
 
@@ -113,8 +114,8 @@ export default function EmployeeDetail() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-5xl mx-auto p-8">
+    <DashboardLayout>
+      <div className="max-w-5xl mx-auto">
         <Button variant="ghost" onClick={() => navigate('/employees')} className="mb-6">
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Employees
         </Button>
@@ -422,6 +423,6 @@ export default function EmployeeDetail() {
           </TabsContent>
         </Tabs>
       </div>
-    </div>
+    </DashboardLayout>
   );
 }
