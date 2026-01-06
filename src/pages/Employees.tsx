@@ -44,9 +44,10 @@ export default function Employees() {
       
       const { data, error } = await supabase
         .from('employee_ytd_imports')
-        .select('employee_id, ytd_gross_pay, import_date')
+        .select('employee_id, ytd_gross_pay, import_date, created_at')
         .eq('company_id', company.id)
-        .order('import_date', { ascending: false });
+        .order('import_date', { ascending: false })
+        .order('created_at', { ascending: false });
       
       if (error) throw error;
       
@@ -60,6 +61,8 @@ export default function Employees() {
       return ytdMap;
     },
     enabled: !!company?.id,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   useEffect(() => {
