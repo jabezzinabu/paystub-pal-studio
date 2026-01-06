@@ -56,6 +56,81 @@ export type Database = {
         }
         Relationships: []
       }
+      employee_ytd_imports: {
+        Row: {
+          adjustments: Json | null
+          company_id: string
+          created_at: string
+          employee_id: string | null
+          id: string
+          import_date: string
+          notes: string | null
+          source_document: string | null
+          updated_at: string
+          ytd_federal_tax: number | null
+          ytd_gross_pay: number | null
+          ytd_local_tax: number | null
+          ytd_medicare: number | null
+          ytd_net_pay: number | null
+          ytd_other_deductions: number | null
+          ytd_social_security: number | null
+          ytd_state_tax: number | null
+        }
+        Insert: {
+          adjustments?: Json | null
+          company_id: string
+          created_at?: string
+          employee_id?: string | null
+          id?: string
+          import_date?: string
+          notes?: string | null
+          source_document?: string | null
+          updated_at?: string
+          ytd_federal_tax?: number | null
+          ytd_gross_pay?: number | null
+          ytd_local_tax?: number | null
+          ytd_medicare?: number | null
+          ytd_net_pay?: number | null
+          ytd_other_deductions?: number | null
+          ytd_social_security?: number | null
+          ytd_state_tax?: number | null
+        }
+        Update: {
+          adjustments?: Json | null
+          company_id?: string
+          created_at?: string
+          employee_id?: string | null
+          id?: string
+          import_date?: string
+          notes?: string | null
+          source_document?: string | null
+          updated_at?: string
+          ytd_federal_tax?: number | null
+          ytd_gross_pay?: number | null
+          ytd_local_tax?: number | null
+          ytd_medicare?: number | null
+          ytd_net_pay?: number | null
+          ytd_other_deductions?: number | null
+          ytd_social_security?: number | null
+          ytd_state_tax?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_ytd_imports_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_ytd_imports_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employees: {
         Row: {
           address_line1: string | null
