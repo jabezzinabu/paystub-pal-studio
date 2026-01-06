@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
-import { usePaystubs } from '@/hooks/usePaystubs';
+import { useCompany } from '@/hooks/useCompany';
+import { usePaystubs, PaystubWithEmployee } from '@/hooks/usePaystubs';
 import { useGeneratePdf } from '@/hooks/useGeneratePdf';
 import { useDownloadZip } from '@/hooks/useDownloadZip';
 import { supabase } from '@/integrations/supabase/client';
@@ -11,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
+import { PaystubPreviewModal } from '@/components/PaystubPreviewModal';
 import { 
   ArrowLeft, 
   FileText, 
@@ -18,11 +20,12 @@ import {
   Download, 
   FileArchive, 
   Loader2,
-  ExternalLink
+  Eye
 } from 'lucide-react';
 
 export default function History() {
   const { user, loading: authLoading } = useAuth();
+  const { data: company } = useCompany();
   const { data: paystubs, isLoading } = usePaystubs();
   const generatePdf = useGeneratePdf();
   const downloadZip = useDownloadZip();
@@ -31,6 +34,7 @@ export default function History() {
   
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [generatingIds, setGeneratingIds] = useState<Set<string>>(new Set());
+  const [previewPaystub, setPreviewPaystub] = useState<PaystubWithEmployee | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) navigate('/auth');
@@ -56,7 +60,6 @@ export default function History() {
 
   const handleDownloadPdf = async (paystubId: string, pdfUrl: string | null) => {
     if (!pdfUrl) {
-      // Generate PDF first
       setGeneratingIds(prev => new Set(prev).add(paystubId));
       try {
         const result = await generatePdf.mutateAsync([paystubId]);
@@ -74,7 +77,6 @@ export default function History() {
         });
       }
     } else {
-      // Download existing PDF
       try {
         const { data } = await supabase.storage.from('paystubs').createSignedUrl(pdfUrl, 60 * 60);
         if (data?.signedUrl) {
@@ -84,6 +86,11 @@ export default function History() {
         toast({ variant: 'destructive', title: 'Error downloading PDF', description: error.message });
       }
     }
+  };
+
+  const handlePreviewDownload = async () => {
+    if (!previewPaystub) return;
+    await handleDownloadPdf(previewPaystub.id, previewPaystub.pdf_url);
   };
 
   const handleBulkDownload = async () => {
@@ -207,8 +214,12 @@ export default function History() {
                 </TableHeader>
                 <TableBody>
                   {paystubs.map(stub => (
-                    <TableRow key={stub.id}>
-                      <TableCell>
+                    <TableRow 
+                      key={stub.id} 
+                      className="cursor-pointer hover:bg-muted/50"
+                      onClick={() => setPreviewPaystub(stub)}
+                    >
+                      <TableCell onClick={(e) => e.stopPropagation()}>
                         <Checkbox 
                           checked={selectedIds.has(stub.id)}
                           onCheckedChange={() => toggleSelect(stub.id)}
@@ -226,27 +237,28 @@ export default function History() {
                       </TableCell>
                       <TableCell className="text-right">${stub.gross_pay.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-semibold">${stub.net_pay.toFixed(2)}</TableCell>
-                      <TableCell className="text-right">
-                        <Button 
-                          variant="ghost" 
-                          size="sm"
-                          onClick={() => handleDownloadPdf(stub.id, stub.pdf_url)}
-                          disabled={generatingIds.has(stub.id)}
-                        >
-                          {generatingIds.has(stub.id) ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : stub.pdf_url ? (
-                            <>
-                              <Download className="h-4 w-4 mr-1" />
-                              PDF
-                            </>
-                          ) : (
-                            <>
-                              <ExternalLink className="h-4 w-4 mr-1" />
-                              Generate
-                            </>
-                          )}
-                        </Button>
+                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex justify-end gap-1">
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => setPreviewPaystub(stub)}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => handleDownloadPdf(stub.id, stub.pdf_url)}
+                            disabled={generatingIds.has(stub.id)}
+                          >
+                            {generatingIds.has(stub.id) ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -256,6 +268,15 @@ export default function History() {
           </CardContent>
         </Card>
       </main>
+
+      <PaystubPreviewModal
+        paystub={previewPaystub}
+        company={company || null}
+        open={!!previewPaystub}
+        onOpenChange={(open) => !open && setPreviewPaystub(null)}
+        onDownload={handlePreviewDownload}
+        isDownloading={previewPaystub ? generatingIds.has(previewPaystub.id) : false}
+      />
     </div>
   );
 }
