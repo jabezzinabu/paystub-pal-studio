@@ -58,33 +58,23 @@ export default function History() {
     }
   };
 
-  const handleDownloadPdf = async (paystubId: string, pdfUrl: string | null) => {
-    if (!pdfUrl) {
-      setGeneratingIds(prev => new Set(prev).add(paystubId));
-      try {
-        const result = await generatePdf.mutateAsync([paystubId]);
-        if (result.results?.[0]?.pdf_url) {
-          window.open(result.results[0].pdf_url, '_blank');
-        }
-        toast({ title: 'PDF generated and opened' });
-      } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error generating PDF', description: error.message });
-      } finally {
-        setGeneratingIds(prev => {
-          const newSet = new Set(prev);
-          newSet.delete(paystubId);
-          return newSet;
-        });
+  const handleDownloadPdf = async (paystubId: string, pdfUrl: string | null, forceRegenerate: boolean = false) => {
+    // Always regenerate to ensure proper PDF format (not HTML)
+    setGeneratingIds(prev => new Set(prev).add(paystubId));
+    try {
+      const result = await generatePdf.mutateAsync([paystubId]);
+      if (result.results?.[0]?.pdf_url) {
+        window.open(result.results[0].pdf_url, '_blank');
       }
-    } else {
-      try {
-        const { data } = await supabase.storage.from('paystubs').createSignedUrl(pdfUrl, 60 * 60);
-        if (data?.signedUrl) {
-          window.open(data.signedUrl, '_blank');
-        }
-      } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error downloading PDF', description: error.message });
-      }
+      toast({ title: 'PDF downloaded' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error generating PDF', description: error.message });
+    } finally {
+      setGeneratingIds(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(paystubId);
+        return newSet;
+      });
     }
   };
 
