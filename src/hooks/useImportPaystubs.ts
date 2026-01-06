@@ -17,6 +17,21 @@ export interface ExtractedEmployee {
   job_title: string | null;
   pay_rate: number | null;
   pay_frequency: 'weekly' | 'bi-weekly' | 'semi-monthly' | 'monthly' | null;
+  filing_status?: 'single' | 'married_filing_jointly' | 'married_filing_separately' | 'head_of_household';
+  federal_allowances?: number;
+  state_allowances?: number;
+  // Hours and rates for paystub generation
+  regular_hours?: number;
+  overtime_hours?: number;
+  // Additional earnings
+  bonus?: number;
+  commission?: number;
+  other_earnings?: number;
+  // Benefit deductions
+  health_insurance?: number;
+  dental_insurance?: number;
+  vision_insurance?: number;
+  retirement_401k?: number;
   // Current period values
   current_gross_pay: number;
   current_federal_tax: number;
@@ -26,6 +41,8 @@ export interface ExtractedEmployee {
   current_medicare: number;
   current_other_deductions: number;
   current_net_pay: number;
+  // Flag for using calculated taxes
+  use_calculated_taxes?: boolean;
   // YTD values
   ytd_gross_pay: number;
   ytd_federal_tax: number;
@@ -68,7 +85,7 @@ export interface ParsedPdfResult {
   };
 }
 
-export type ImportMode = 'ytd' | 'period';
+export type ImportMode = 'ytd' | 'period' | 'generate';
 
 export function useParsePdf() {
   const [isProcessing, setIsProcessing] = useState(false);
