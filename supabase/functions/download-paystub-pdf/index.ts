@@ -12,27 +12,30 @@ serve(async (req) => {
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
 
-    const authHeader = req.headers.get("authorization") ?? "";
-
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { authorization: authHeader } },
-    });
-
-    const admin = createClient(supabaseUrl, serviceRoleKey);
-
-    const { data: userData, error: userError } = await userClient.auth.getUser();
-    if (userError || !userData?.user) {
-      return new Response(JSON.stringify({ error: "Not authenticated" }), {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "No authorization header" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const { paystub_id } = await req.json().catch(() => ({ paystub_id: null }));
+    const token = authHeader.replace("Bearer ", "");
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !user) {
+      return new Response(JSON.stringify({ error: "Invalid token" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const paystub_id = body?.paystub_id as string | undefined;
+
     if (!paystub_id) {
       return new Response(JSON.stringify({ error: "Missing paystub_id" }), {
         status: 400,
@@ -40,20 +43,20 @@ serve(async (req) => {
       });
     }
 
-    const { data: profile, error: profileError } = await admin
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("company_id")
-      .eq("user_id", userData.user.id)
-      .maybeSingle();
+      .eq("user_id", user.id)
+      .single();
 
     if (profileError || !profile?.company_id) {
-      return new Response(JSON.stringify({ error: "Company not found" }), {
+      return new Response(JSON.stringify({ error: "User has no company" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const { data: paystub, error: paystubError } = await admin
+    const { data: paystub, error: paystubError } = await supabase
       .from("paystubs")
       .select(
         `id, company_id, pay_date, pdf_url,
@@ -61,7 +64,7 @@ serve(async (req) => {
       )
       .eq("id", paystub_id)
       .eq("company_id", profile.company_id)
-      .maybeSingle();
+      .single();
 
     if (paystubError || !paystub) {
       return new Response(JSON.stringify({ error: "Paystub not found" }), {
@@ -77,7 +80,7 @@ serve(async (req) => {
       });
     }
 
-    const { data: fileBlob, error: downloadError } = await admin
+    const { data: fileBlob, error: downloadError } = await supabase
       .storage
       .from("paystubs")
       .download(paystub.pdf_url);
@@ -91,13 +94,12 @@ serve(async (req) => {
 
     const ab = await fileBlob.arrayBuffer();
     const bytes = new Uint8Array(ab);
-    
+
     // Convert to base64 for JSON response
-    let binary = '';
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    const base64 = btoa(binary);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    // deno has btoa
+    const pdf_base64 = btoa(binary);
 
     const emp = Array.isArray(paystub.employees) ? paystub.employees[0] : paystub.employees;
     const first = emp?.first_name ?? "Employee";
@@ -105,10 +107,7 @@ serve(async (req) => {
     const safeDate = String(paystub.pay_date ?? "").slice(0, 10);
     const filename = `${last}_${first}_${safeDate}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "_");
 
-    return new Response(JSON.stringify({ 
-      pdf_base64: base64,
-      filename 
-    }), {
+    return new Response(JSON.stringify({ pdf_base64, filename }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: unknown) {
