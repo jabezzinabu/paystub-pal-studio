@@ -99,14 +99,46 @@ export function useParsePdf() {
         new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
       );
 
-      const { data, error } = await supabase.functions.invoke('parse-paystub-pdf', {
-        body: { pdfBase64: base64, fileName: file.name },
-      });
-
-      if (error) throw error;
-      if (data.error) throw new Error(data.error);
-
-      return data as ParsedPdfResult;
+      // Use fetch directly with longer timeout for large PDFs
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 minute timeout
+      
+      try {
+        const response = await fetch(`${supabaseUrl}/functions/v1/parse-paystub-pdf`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${token || supabaseKey}`,
+          },
+          body: JSON.stringify({ pdfBase64: base64, fileName: file.name }),
+          signal: controller.signal,
+        });
+        
+        clearTimeout(timeoutId);
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(errorText || `HTTP ${response.status}`);
+        }
+        
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+        
+        return data as ParsedPdfResult;
+      } catch (fetchError) {
+        clearTimeout(timeoutId);
+        if (fetchError instanceof Error && fetchError.name === 'AbortError') {
+          throw new Error('PDF processing timed out. Try a smaller file or fewer pages.');
+        }
+        throw fetchError;
+      }
     } finally {
       setIsProcessing(false);
     }
