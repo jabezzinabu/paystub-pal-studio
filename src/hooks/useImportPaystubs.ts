@@ -107,7 +107,7 @@ export function useParsePdf() {
       const token = sessionData?.session?.access_token;
       
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 minute timeout
+      const timeoutId = setTimeout(() => controller.abort(), 180000); // 3 minute timeout
       
       try {
         const response = await fetch(`${supabaseUrl}/functions/v1/parse-paystub-pdf`, {
