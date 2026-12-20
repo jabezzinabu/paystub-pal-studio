@@ -14,3 +14,5 @@ Paystub Buddy generates paystubs in bulk. Download the spreadsheet template, fil
 npm install
 npm run dev
 ```
+
+## License — Proprietary. This code is published for portfolio review only. All rights reserved.
