@@ -16,6 +16,7 @@ import { EmployeeEditForm } from "@/components/EmployeeEditForm";
 import { ArrowLeft, Plus, DollarSign, User, Calendar, Building, Pencil, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { parsePayDate } from '@/lib/taxTables';
 
 export default function EmployeeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -257,7 +258,7 @@ export default function EmployeeDetail() {
                 <CardContent className="space-y-3">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Hire Date</span>
-                    <span>{employee.hire_date ? format(new Date(employee.hire_date), 'MMM d, yyyy') : '--'}</span>
+                    <span>{employee.hire_date ? format(parsePayDate(employee.hire_date), 'MMM d, yyyy') : '--'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Department</span>
@@ -411,7 +412,7 @@ export default function EmployeeDetail() {
                     <TableBody>
                       {ytdImports.map((record) => (
                         <TableRow key={record.id}>
-                          <TableCell>{format(new Date(record.import_date), 'MMM d, yyyy')}</TableCell>
+                          <TableCell>{format(parsePayDate(record.import_date), 'MMM d, yyyy')}</TableCell>
                           <TableCell className="max-w-[150px] truncate">
                             {record.source_document || 'Manual entry'}
                           </TableCell>

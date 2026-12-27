@@ -2,8 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useCompany } from './useCompany';
 import { calculatePayrollTaxes, type TaxCalculationResult } from '@/lib/taxCalculator';
-import type { ExtractedEmployee } from './useImportPaystubs';
-import type { PayFrequency, FilingStatus } from '@/lib/taxTables';
+import { ytdBefore, type ExtractedEmployee } from './useImportPaystubs';
+import { parsePayDate, type PayFrequency, type FilingStatus } from '@/lib/taxTables';
 
 export interface PaystubGenerationData {
   employees: ExtractedEmployee[];
@@ -118,23 +118,18 @@ export function useGenerateFromImport() {
           const stateTax = emp.current_state_tax || 0;
           const socialSecurity = emp.current_social_security || 0;
           const medicare = emp.current_medicare || 0;
-          const otherDeductions = emp.current_other_deductions || 0;
+          // Stubs have no line of their own for local tax, so it goes with the other deductions.
+          const localTax = emp.current_local_tax || 0;
+          const otherDeductions = (emp.current_other_deductions || 0) + localTax;
+          const benefits = (emp.health_insurance || 0) + (emp.dental_insurance || 0) +
+            (emp.vision_insurance || 0) + (emp.retirement_401k || 0);
 
           // Calculate total deductions and net pay
-          const totalDeductions = federalTax + stateTax + socialSecurity + medicare + otherDeductions;
+          const totalDeductions = federalTax + stateTax + socialSecurity + medicare + benefits + otherDeductions;
           const netPay = grossPay - totalDeductions;
 
           // Calculate YTD values (previous + current)
-          const previousYtd = emp.existing_ytd || {
-            ytd_gross_pay: 0,
-            ytd_federal_tax: 0,
-            ytd_state_tax: 0,
-            ytd_local_tax: 0,
-            ytd_social_security: 0,
-            ytd_medicare: 0,
-            ytd_other_deductions: 0,
-            ytd_net_pay: 0,
-          };
+          const previousYtd = ytdBefore(emp, data.payDate);
 
           const newYtdGross = previousYtd.ytd_gross_pay + grossPay;
           const newYtdFederal = previousYtd.ytd_federal_tax + federalTax;
@@ -210,10 +205,10 @@ export function useGenerateFromImport() {
               ytd_gross_pay: newYtdGross,
               ytd_federal_tax: newYtdFederal,
               ytd_state_tax: newYtdState,
-              ytd_local_tax: previousYtd.ytd_local_tax + (emp.current_local_tax || 0),
+              ytd_local_tax: previousYtd.ytd_local_tax + localTax,
               ytd_social_security: newYtdSS,
               ytd_medicare: newYtdMedicare,
-              ytd_other_deductions: previousYtd.ytd_other_deductions + otherDeductions,
+              ytd_other_deductions: previousYtd.ytd_other_deductions + (emp.current_other_deductions || 0) + benefits,
               ytd_net_pay: newYtdNet,
               notes: `Generated from payroll import: ${data.sourceDocument}`,
             });
@@ -265,7 +260,7 @@ export function useGenerateFromImport() {
 // Helper function to calculate taxes for an employee
 export function calculateTaxesForEmployee(
   emp: ExtractedEmployee,
-  payDate: Date,
+  payDate: string,
   employeeData?: {
     state?: string;
     filing_status?: FilingStatus;
@@ -275,7 +270,7 @@ export function calculateTaxesForEmployee(
   }
 ): TaxCalculationResult {
   const grossPay = emp.current_gross_pay || 0;
-  const ytdGross = emp.existing_ytd?.ytd_gross_pay || 0;
+  const ytdGross = ytdBefore(emp, payDate).ytd_gross_pay;
   
   return calculatePayrollTaxes({
     grossPay,
@@ -285,6 +280,6 @@ export function calculateTaxesForEmployee(
     federalAllowances: employeeData?.federal_allowances || 0,
     stateAllowances: employeeData?.state_allowances || 0,
     ytdGrossPay: ytdGross,
-    payDate,
+    payDate: parsePayDate(payDate),
   });
 }

@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +15,31 @@ serve(async (req) => {
   }
 
   try {
+    // Only a signed-in member of a company may use this. It costs money to run.
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+    );
+    const token = (req.headers.get('Authorization') || '').replace('Bearer ', '');
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !user) {
+      return new Response(JSON.stringify({ error: 'Please sign in again' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('company_id')
+      .eq('user_id', user.id)
+      .single();
+    if (!profile?.company_id) {
+      return new Response(JSON.stringify({ error: 'User has no company' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const { pdfBase64, fileName } = await req.json();
 
     if (!pdfBase64) {
@@ -31,8 +57,8 @@ serve(async (req) => {
       );
     }
 
-    console.log('Processing PDF:', fileName || 'unnamed.pdf');
-    console.log('PDF base64 length:', pdfBase64.length);
+    // Never log file names, document text or model output here: they hold names and pay.
+    console.log('Processing PDF, base64 length:', pdfBase64.length);
 
     // Enhanced prompt for payroll reports (ADP, Paychex, Gusto, etc.)
     const systemPrompt = `You are an expert at extracting data from payroll documents including paystubs, payroll preview reports, and payroll registers.
@@ -179,8 +205,7 @@ File name: ${fileName || 'document.pdf'}`
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('AI API error:', response.status, errorText);
+      console.error('AI API error, status:', response.status);
       
       if (response.status === 429) {
         return new Response(
@@ -203,10 +228,6 @@ File name: ${fileName || 'document.pdf'}`
 
     const aiResponse = await response.json();
     const content = aiResponse.choices?.[0]?.message?.content || '';
-    
-    console.log('=== RAW AI RESPONSE ===');
-    console.log(content);
-    console.log('=== END RAW AI RESPONSE ===');
 
     // Extract JSON from the response (handle markdown code blocks)
     let jsonString = content;
@@ -218,20 +239,7 @@ File name: ${fileName || 'document.pdf'}`
     try {
       const parsedData = JSON.parse(jsonString);
       
-      // Log extracted data details
-      console.log(`Successfully extracted ${parsedData.employees?.length || 0} employees`);
-      console.log('Source info:', JSON.stringify(parsedData.source_info));
-      if (parsedData.extraction_notes) {
-        console.log('Extraction notes:', parsedData.extraction_notes);
-      }
-      
-      // Log values for each employee for debugging
-      parsedData.employees?.forEach((emp: any, i: number) => {
-        console.log(`Employee ${i + 1}: ${emp.first_name} ${emp.last_name}`);
-        console.log(`  Current: Gross=${emp.current_gross_pay}, Fed=${emp.current_federal_tax}, State=${emp.current_state_tax}`);
-        console.log(`  YTD: Gross=${emp.ytd_gross_pay}, Fed=${emp.ytd_federal_tax}, State=${emp.ytd_state_tax}`);
-        console.log(`  Confidence: ${emp.confidence}`);
-      });
+      console.log(`Extracted ${parsedData.employees?.length || 0} employees`);
       
       // Ensure all numeric values are numbers (not null/undefined)
       if (parsedData.employees) {
@@ -263,23 +271,21 @@ File name: ${fileName || 'document.pdf'}`
         JSON.stringify(parsedData),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
-    } catch (parseError) {
-      console.error('Failed to parse AI response as JSON:', parseError);
-      console.log('Raw content that failed to parse:', content);
+    } catch {
+      console.error('AI response was not valid JSON, length:', content.length);
       
       return new Response(
         JSON.stringify({ 
-          error: 'Failed to parse extracted data',
-          rawContent: content.substring(0, 2000)
+          error: 'We could not read this document. Try a clearer copy or fewer pages.',
         }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
   } catch (error) {
-    console.error('Error processing PDF:', error);
+    console.error('Error processing PDF:', error instanceof Error ? error.name : 'unknown');
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
+      JSON.stringify({ error: 'Failed to process document' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }

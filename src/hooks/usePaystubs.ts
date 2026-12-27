@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useCompany } from './useCompany';
 import { useAuth } from '@/lib/auth';
+import type { YtdPoint } from '@/lib/payrollSheet';
 
 export interface Paystub {
   id: string;
@@ -113,4 +114,59 @@ export function useCreatePaystubs() {
       queryClient.invalidateQueries({ queryKey: ['paystubs'] });
     },
   });
+}
+
+const PAGE = 1000;
+
+// The database answers with at most 1,000 rows at a time
+async function allPages<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: Error | null }>
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if ((data || []).length < PAGE) return rows;
+  }
+}
+
+/** Year-to-date totals already on file for the years being paid, from stubs and imports, by employee. */
+export async function fetchYtdHistory(
+  companyId: string,
+  payDates: string[]
+): Promise<Map<string, YtdPoint[]>> {
+  const history = new Map<string, YtdPoint[]>();
+  const dates = [...payDates].sort();
+  const start = `${dates[0].slice(0, 4)}-01-01`;
+  const end = dates[dates.length - 1];
+  const totals = 'ytd_gross_pay, ytd_federal_tax, ytd_state_tax, ytd_social_security, ytd_medicare, ytd_net_pay' as const;
+
+  const [stubs, imports] = await Promise.all([
+    allPages((from, to) =>
+      supabase
+        .from('paystubs')
+        .select(`employee_id, date:pay_date, ${totals}`)
+        .eq('company_id', companyId)
+        .gte('pay_date', start)
+        .lt('pay_date', end)
+        .order('id')
+        .range(from, to)
+    ),
+    allPages((from, to) =>
+      supabase
+        .from('employee_ytd_imports')
+        .select(`employee_id, date:import_date, ${totals}`)
+        .eq('company_id', companyId)
+        .gte('import_date', start)
+        .lt('import_date', end)
+        .order('id')
+        .range(from, to)
+    ),
+  ]);
+
+  for (const { employee_id, ...point } of [...stubs, ...imports]) {
+    history.set(employee_id, [...(history.get(employee_id) || []), point]);
+  }
+  return history;
 }

@@ -1,5 +1,6 @@
 import "https://deno.land/x/xhr@0.3.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -43,13 +44,41 @@ interface ExtractedEmployee {
   needs_tax_calculation: boolean;
 }
 
+// More rows than this would be cut off, so they are refused instead of quietly dropped.
+const MAX_ROWS = 50;
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { spreadsheetData, fileName } = await req.json();
+    // Only a signed-in member of a company may use this. It costs money to run.
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+    );
+    const token = (req.headers.get('Authorization') || '').replace('Bearer ', '');
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !user) {
+      return new Response(JSON.stringify({ error: 'Please sign in again' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('company_id')
+      .eq('user_id', user.id)
+      .single();
+    if (!profile?.company_id) {
+      return new Response(JSON.stringify({ error: 'User has no company' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const { spreadsheetData } = await req.json();
 
     if (!spreadsheetData || !Array.isArray(spreadsheetData) || spreadsheetData.length === 0) {
       return new Response(JSON.stringify({ error: 'No spreadsheet data provided' }), {
@@ -58,10 +87,18 @@ serve(async (req) => {
       });
     }
 
-    console.log(`Processing spreadsheet: ${fileName} with ${spreadsheetData.length} rows`);
+    if (spreadsheetData.length > MAX_ROWS) {
+      return new Response(JSON.stringify({ error: `Upload at most ${MAX_ROWS} rows at a time` }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Never log file names, rows or model output here: they hold names and pay.
+    console.log(`Processing spreadsheet with ${spreadsheetData.length} rows`);
 
     // Convert spreadsheet data to a string representation for AI analysis
-    const dataPreview = JSON.stringify(spreadsheetData.slice(0, 50), null, 2);
+    const dataPreview = JSON.stringify(spreadsheetData, null, 2);
 
     const systemPrompt = `You are an expert payroll data extractor. Analyze the provided spreadsheet data and extract employee payroll information.
 
@@ -140,8 +177,9 @@ Set needs_tax_calculation=true when you have gross pay but no tax amounts.`;
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 8000,
+        model: 'claude-sonnet-5-6',
+        max_tokens: 32000,
+        output_config: { effort: 'low' },
         messages: [
           {
             role: 'user',
@@ -153,16 +191,16 @@ Set needs_tax_calculation=true when you have gross pay but no tax amounts.`;
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('API Error:', errorText);
+      console.error('AI API error, status:', response.status);
       throw new Error(`API request failed: ${response.status}`);
     }
 
     const apiResponse = await response.json();
-    const content = apiResponse.content?.[0]?.text;
+    // The first block can be a thinking block, so look for the text.
+    const content = apiResponse.content?.find((block: { type: string }) => block.type === 'text')?.text;
 
-    if (!content) {
-      throw new Error('No content in API response');
+    if (!content || apiResponse.stop_reason !== 'end_turn') {
+      throw new Error('The spreadsheet could not be read in full');
     }
 
     // Extract JSON from response
@@ -174,8 +212,7 @@ Set needs_tax_calculation=true when you have gross pay but no tax amounts.`;
       } else {
         throw new Error('No JSON found in response');
       }
-    } catch (parseError) {
-      console.error('JSON parse error:', parseError);
+    } catch {
       throw new Error('Failed to parse AI response as JSON');
     }
 
@@ -239,12 +276,8 @@ Set needs_tax_calculation=true when you have gross pay but no tax amounts.`;
     });
 
   } catch (error: unknown) {
-    console.error('Error processing spreadsheet:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Failed to process spreadsheet';
-    return new Response(JSON.stringify({ 
-      error: errorMessage,
-      details: String(error)
-    }), {
+    console.error('Error processing spreadsheet:', error instanceof Error ? error.name : 'unknown');
+    return new Response(JSON.stringify({ error: 'Failed to process spreadsheet' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

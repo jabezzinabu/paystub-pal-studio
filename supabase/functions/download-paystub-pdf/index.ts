@@ -80,6 +80,14 @@ serve(async (req) => {
       });
     }
 
+    // pdf_url can be edited by the company, so never follow it into another company's folder.
+    if (!paystub.pdf_url.startsWith(`${profile.company_id}/`) || paystub.pdf_url.includes("..")) {
+      return new Response(JSON.stringify({ error: "PDF not found" }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { data: fileBlob, error: downloadError } = await supabase
       .storage
       .from("paystubs")
@@ -111,9 +119,8 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    console.error("download-paystub-pdf error:", message);
-    return new Response(JSON.stringify({ error: message }), {
+    console.error("download-paystub-pdf error:", error instanceof Error ? error.name : "unknown");
+    return new Response(JSON.stringify({ error: "Failed to download PDF" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

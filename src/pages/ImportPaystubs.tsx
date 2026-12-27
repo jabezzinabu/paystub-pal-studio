@@ -61,15 +61,17 @@ export default function ImportPaystubs() {
       if (matchedId && company) {
         const { data: latestYtd } = await supabase
           .from('employee_ytd_imports')
-          .select('ytd_gross_pay, ytd_federal_tax, ytd_state_tax, ytd_local_tax, ytd_social_security, ytd_medicare, ytd_other_deductions, ytd_net_pay')
+          .select('import_date, ytd_gross_pay, ytd_federal_tax, ytd_state_tax, ytd_local_tax, ytd_social_security, ytd_medicare, ytd_other_deductions, ytd_net_pay')
           .eq('employee_id', matchedId)
           .eq('company_id', company.id)
           .order('import_date', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(1)
-          .single();
+          .maybeSingle();
 
         if (latestYtd) {
           existingYtd = {
+            import_date: latestYtd.import_date,
             ytd_gross_pay: latestYtd.ytd_gross_pay || 0,
             ytd_federal_tax: latestYtd.ytd_federal_tax || 0,
             ytd_state_tax: latestYtd.ytd_state_tax || 0,

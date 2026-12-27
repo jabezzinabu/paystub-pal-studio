@@ -44,55 +44,6 @@ export function useCompany() {
   });
 }
 
-export function useCreateCompany() {
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
-
-  return useMutation({
-    mutationFn: async (companyData: Omit<Company, 'id'>) => {
-      if (!user) throw new Error('User not authenticated');
-
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData.session) {
-        throw new Error('Your session has expired. Please sign in again.');
-      }
-
-      // Create the company
-      const { data: company, error: companyError } = await supabase
-        .from('companies')
-        .insert(companyData)
-        .select()
-        .single();
-
-      if (companyError) throw companyError;
-
-      // Update the user's profile with the company_id
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ company_id: company.id })
-        .eq('user_id', user.id);
-
-      if (profileError) throw profileError;
-
-      // Create admin role for the user
-      const { error: roleError } = await supabase
-        .from('user_roles')
-        .insert({
-          user_id: user.id,
-          company_id: company.id,
-          role: 'admin',
-        });
-
-      if (roleError) throw roleError;
-
-      return company;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['company'] });
-    },
-  });
-}
-
 export function useUpdateCompany() {
   const queryClient = useQueryClient();
 

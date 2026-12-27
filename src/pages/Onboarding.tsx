@@ -19,7 +19,7 @@ const US_STATES = [
 ];
 
 export default function Onboarding() {
-  const [setupKey, setSetupKey] = useState(() => localStorage.getItem('internal-setup-key') || '');
+  const [setupKey, setSetupKey] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
@@ -86,7 +86,6 @@ export default function Onboarding() {
             ein: formData.ein || null,
             logo_url: null,
           },
-          userId: user.id,
         },
         headers: {
           'x-setup-key': setupKey,
@@ -101,8 +100,8 @@ export default function Onboarding() {
         throw new Error(data.error);
       }
 
-      // Save setup key for future use
-      localStorage.setItem('internal-setup-key', setupKey);
+      // Earlier versions kept the key in the browser.
+      localStorage.removeItem('internal-setup-key');
 
       toast({
         title: 'Company created!',
@@ -171,7 +170,7 @@ export default function Onboarding() {
                   required
                 />
                 <p className="text-xs text-muted-foreground">
-                  This key bypasses security for internal setup. Default: paystub-internal-2025
+                  The key you were given for setting up a company.
                 </p>
               </div>
 

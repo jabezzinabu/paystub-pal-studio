@@ -15,6 +15,7 @@ import {
   FileSpreadsheet,
   History
 } from 'lucide-react';
+import { parsePayDate } from '@/lib/taxTables';
 
 export default function Dashboard() {
   const { data: company } = useCompany();
@@ -204,7 +205,7 @@ export default function Dashboard() {
                           {paystub.employees.first_name} {paystub.employees.last_name}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          Pay date: {new Date(paystub.pay_date).toLocaleDateString()}
+                          Pay date: {parsePayDate(paystub.pay_date).toLocaleDateString()}
                         </p>
                       </div>
                     </div>

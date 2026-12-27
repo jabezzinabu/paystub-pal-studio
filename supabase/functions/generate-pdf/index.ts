@@ -69,8 +69,30 @@ function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('en-US', { 
     year: 'numeric', 
     month: 'short', 
-    day: 'numeric' 
+    day: 'numeric',
+    timeZone: 'UTC', // a date with no time is midnight UTC
   });
+}
+
+// The PDF's built-in fonts use WinAnsi, one byte per character. Letters it has, like é and ñ,
+// pass through. Others lose their accent, and anything else becomes "?".
+const WIN_ANSI_EXTRAS: Record<string, number> = {
+  '€': 0x80, '‚': 0x82, '„': 0x84, '…': 0x85, 'Š': 0x8a, 'Œ': 0x8c, 'Ž': 0x8e, '‘': 0x91, '’': 0x92,
+  '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '™': 0x99, 'š': 0x9a, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f,
+};
+
+function toWinAnsi(text: string): string {
+  return Array.from(text.normalize('NFC')).map((char) => {
+    const code = char.codePointAt(0)!;
+    if (code < 0x80 || (code >= 0xa0 && code <= 0xff)) return char;
+    if (WIN_ANSI_EXTRAS[char]) return String.fromCharCode(WIN_ANSI_EXTRAS[char]);
+    const base = char.normalize('NFD')[0];
+    return base.charCodeAt(0) < 0x80 ? base : '?';
+  }).join('');
+}
+
+function toBytes(oneBytePerChar: string): Uint8Array {
+  return Uint8Array.from(oneBytePerChar, (char) => char.charCodeAt(0));
 }
 
 // Simple PDF generator using raw PDF commands
@@ -215,8 +237,7 @@ function buildPDF(textContent: string, data: PaystubData): Uint8Array {
   
   // Build page content stream
   const contentStream = buildContentStream(data);
-  const streamBytes = new TextEncoder().encode(contentStream);
-  addObject(`4 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n${contentStream}\nendstream\nendobj`);
+  addObject(`4 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}\nendstream\nendobj`);
   
   // Object 5: Font (Helvetica)
   addObject(`5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj`);
@@ -244,11 +265,11 @@ function buildPDF(textContent: string, data: PaystubData): Uint8Array {
   // Trailer
   pdf += `trailer\n<< /Size ${objectCount + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
   
-  return new TextEncoder().encode(pdf);
+  return toBytes(pdf);
 }
 
 function escapeText(text: string): string {
-  return text
+  return toWinAnsi(text)
     .replace(/\\/g, '\\\\')
     .replace(/\(/g, '\\(')
     .replace(/\)/g, '\\)');
@@ -444,8 +465,8 @@ function buildContentStream(data: PaystubData): string {
   
   addLine(430, dy + 4, rightMargin);
   dy -= 6;
-  addText('TOTAL DEDUCTIONS:', 430, dy, 10, true);
-  addText(formatCurrency(data.total_deductions), 540, dy, 10, true);
+  addText('TOTAL', 430, dy, 9, true);
+  addText(formatCurrency(data.total_deductions), 530, dy, 9, true);
   
   // Net Pay Summary Box
   y = Math.min(y, dy) - lineHeight * 3;
@@ -453,7 +474,7 @@ function buildContentStream(data: PaystubData): string {
   // Draw summary box background
   stream += 'ET\n';
   stream += '0.1 0.2 0.4 rg\n'; // Dark blue
-  stream += `${leftMargin} ${y - 50} ${rightMargin - leftMargin} 60 re f\n`;
+  stream += `${leftMargin} ${y - 52} ${rightMargin - leftMargin} 72 re f\n`;
   stream += 'BT\n';
   
   // White text for summary
@@ -569,6 +590,7 @@ serve(async (req) => {
       .select(`
         *,
         employees (
+          company_id,
           first_name,
           last_name,
           employee_id_number,
@@ -584,7 +606,7 @@ serve(async (req) => {
       .eq('company_id', profile.company_id);
 
     if (paystubsError) {
-      console.error('Error fetching paystubs:', paystubsError);
+      console.error('Error fetching paystubs:', paystubsError.code);
       return new Response(JSON.stringify({ error: 'Failed to fetch paystubs' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -594,6 +616,11 @@ serve(async (req) => {
     const results: { id: string; pdf_url: string }[] = [];
 
     for (const paystub of paystubs) {
+      if (paystub.employees?.company_id !== profile.company_id) {
+        console.error(`Skipping paystub ${paystub.id} - employee is not in this company`);
+        continue;
+      }
+
       const paystubData: PaystubData = {
         id: paystub.id,
         company: {
@@ -643,7 +670,8 @@ serve(async (req) => {
       const pdfBytes = generatePdfBytes(paystubData);
       
       // Store as PDF file
-      const fileName = `${profile.company_id}/${paystub.employees.last_name}_${paystub.employees.first_name}_${paystub.pay_date}.pdf`;
+      // Named by id: two people can share a name, storage refuses accents, and names stay out of the logs.
+      const fileName = `${profile.company_id}/${paystub.pay_date}/${paystub.id}.pdf`;
       
       const { error: uploadError } = await supabase.storage
         .from('paystubs')
@@ -653,7 +681,7 @@ serve(async (req) => {
         });
 
       if (uploadError) {
-        console.error(`Error uploading PDF for paystub ${paystub.id}:`, uploadError);
+        console.error(`Error uploading PDF for paystub ${paystub.id}`);
         continue;
       }
 
@@ -678,9 +706,8 @@ serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error: unknown) {
-    console.error('Error in generate-pdf:', error);
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return new Response(JSON.stringify({ error: message }), {
+    console.error('Error in generate-pdf:', error instanceof Error ? error.name : 'unknown');
+    return new Response(JSON.stringify({ error: 'Failed to generate PDFs' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
