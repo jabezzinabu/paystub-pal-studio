@@ -145,7 +145,8 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
   const paid = people.filter((one) => one.paid);
   const stuck = people.filter((one) => one.error);
   const shown = people.find((one) => one.person.id === picked) || people[0];
-  const repeats = paid.filter(({ person }) => stubs?.some((stub) => stub.employee_id === person.id && stub.pay_date === period.pay_date));
+  // Not while saving, when the stubs just made would count as earlier ones
+  const repeats = making ? [] : paid.filter(({ person }) => stubs?.some((stub) => stub.employee_id === person.id && stub.pay_date === period.pay_date));
   const notes = checked.notes
     .map(({ message, rows }) => ({ message, names: rows.filter((row) => people[row].paid).map((row) => crew[row].first_name) }))
     .filter(({ names }) => names.length > 0);
@@ -243,11 +244,6 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
           {historyFailed && <p className="mt-2 text-sm text-destructive">Earlier paydays didn’t load. Reload the page before you make stubs.</p>}
 
           <div className="mt-4 flex flex-wrap items-center gap-x-5 md:mt-6">
-            {!showDates && (
-              <button type="button" className="h-11 font-semibold text-pen hover:underline" onClick={() => setDatesOpen(true)}>Change dates</button>
-            )}
-            <button type="button" className="h-11 font-semibold text-pen hover:underline" onClick={onAdd}>Add someone</button>
-            <Link to="/generate" className="flex h-11 items-center font-semibold text-pen hover:underline">Upload a spreadsheet</Link>
             {lastHours.length > 0 && (
               <button type="button" className="h-11 font-semibold text-pen hover:underline" onClick={() => setEntries((now) => ({
                 ...now,
@@ -255,6 +251,11 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
               }))}>
                 Same hours as last time
               </button>
+            )}
+            <button type="button" className="h-11 font-semibold text-pen hover:underline" onClick={onAdd}>Add someone</button>
+            <Link to="/generate" className="flex h-11 items-center font-semibold text-pen hover:underline">Upload a spreadsheet</Link>
+            {!showDates && (
+              <button type="button" className="h-11 font-semibold text-pen hover:underline" onClick={() => setDatesOpen(true)}>Change dates</button>
             )}
           </div>
 
