@@ -130,7 +130,7 @@ const check=(name,ok,more='')=>say((ok?'PASS ':'FAIL ')+name+(more!==''?' ['+mor
 const page=()=>document.querySelector('h1')?.innerText;
 await click(/continue with google/i);
 await fill('Company name','Juniper Lawn Care');await pick('State','TX');
-document.querySelector('[role=checkbox]').click();await sleep(150);
+document.querySelector('[role=checkbox]')?.click();await sleep(150);
 await click(/^continue$/i);await sleep(1500);
 check('after setup they are not back at the form',!/set up your company/i.test(text()),page());
 ;say('END')}catch(e){say('STOPPED '+e.message+' on '+page())}
