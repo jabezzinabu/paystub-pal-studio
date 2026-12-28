@@ -114,9 +114,9 @@ await new Promise((ok,no)=>{const t=document.createElement('script');t.src='http
 await Promise.all(Object.entries(NPM).map(async([n,u])=>{const ns=await import(u);got[n]={__esModule:true,...ns}}));
 const R=got['react-router-dom'];got['react-router-dom']={...R,BrowserRouter:(p)=>got.react.createElement(R.MemoryRouter,{initialEntries:[START]},p.children)};
 const App=require('@/App').default;got['react-dom/client'].createRoot(document.getElementById('root')).render(got.react.createElement(App));
-try{const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));const log=[];
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));const log=[];
 const seen=(e)=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0};
-const say=(x)=>{log.push(x);let p=document.getElementById('rig-log');if(!p){p=document.createElement('pre');p.id='rig-log';p.style='position:absolute;left:0;top:0;opacity:.01;pointer-events:none;height:1px;overflow:hidden';p.setAttribute('role','note');document.body.append(p)}p.textContent=log.join('\n')};
+const say=(x)=>{log.push(x);let p=document.getElementById('rig-log');if(!p){p=document.createElement('pre');p.id='rig-log';p.style='font:12px monospace;padding:8px;white-space:pre-wrap';p.setAttribute('role','note');document.body.append(p)}p.textContent=log.join('\n')};
 const all=(sel)=>[...document.querySelectorAll(sel)].filter(seen);
 const until=async(f,what)=>{for(let i=0;i<60;i++){const v=f();if(v)return v;await sleep(100)}throw Error('waited for '+what)};
 const btn=(t)=>all('button,a,[role=button],[role=tab],summary,label').filter(e=>!e.disabled&&(e.innerText||e.getAttribute('aria-label')||'').trim().replace(/\s+/g,' ').match(t instanceof RegExp?t:new RegExp('^'+t+'$','i')));
@@ -128,11 +128,11 @@ const pick=async(l,v)=>{const e=await until(()=>field(l),'select '+l);if(e.tagNa
 const text=()=>document.getElementById('root').innerText;
 const check=(name,ok,more='')=>say((ok?'PASS ':'FAIL ')+name+(more!==''?' ['+more+']':''));
 const page=()=>document.querySelector('h1')?.innerText;
-await click(/continue with google/i);
+try{await click(/continue with google/i);
 await fill('Company name','Juniper Lawn Care');await pick('State','TX');
 document.querySelector('[role=checkbox]')?.click();await sleep(150);
-await click(/^continue$/i);await sleep(1500);
+await click(/^continue( to dashboard)?$/i);await sleep(1500);
 check('after setup they are not back at the form',!/set up your company/i.test(text()),page());
-;say('END')}catch(e){say('STOPPED '+e.message+' on '+page())}
+}catch(e){say('STOPPED '+e.message+' on '+page())};say('END')
 }catch(e){document.getElementById('root').textContent='FAILED '+e.stack}})();
 </script></body></html>
