@@ -4,5 +4,5 @@
 export const MONTHLY_PRICE = 19;
 export const EMPLOYEE_LIMIT = 25;
 
-/** Where customer questions go for now. Change it here and every public page follows. */
-export const SUPPORT_EMAIL = 'hello@regrowcleaning.com';
+/** Where customer questions go. The public pages leave the contact out while this is empty. */
+export const SUPPORT_EMAIL: string = '';
