@@ -924,7 +924,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const money = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const day = (n) => new Date(2027, 0, 4 + n).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const period = (run) => ({ from: day(run * 14), to: day(run * 14 + 13), pay: day(run * 14 + 18) });
-const toCents = (n) => Math.round(n * 100) / 100;
+const round2 = (n) => Math.round(n * 100) / 100;
 const app = document.getElementById('app');
 
 let s = {
@@ -938,8 +938,8 @@ const LINES = [
   ['Gross pay', 'gross'], ['Federal tax', 'federal'], ['State tax', 'state'], ['State programs', 'statePrograms'],
   ['Social Security', 'socialSecurity'], ['Medicare', 'medicare'], ['Take-home pay', 'net'],
 ];
-const yearTo = (i, key, run) => toCents(s.runs.slice(0, run + 1).reduce((sum, hours) => sum + (stub(i, hours[i])[key] || 0), 0));
-const total = (key) => toCents(s.hours.reduce((sum, h, i) => sum + (stub(i, h)[key] || 0), 0));
+const yearTo = (i, key, run) => round2(s.runs.slice(0, run + 1).reduce((sum, hours) => sum + (stub(i, hours[i])[key] || 0), 0));
+const total = (key) => round2(s.hours.reduce((sum, h, i) => sum + (stub(i, h)[key] || 0), 0));
 
 // Numbers roll to their new value instead of jumping
 const seen = {};
@@ -980,7 +980,7 @@ const who = (w, i) => `<button type="button" class="who" data-pick="${i}"><b>${w
 function stubRows(i, hours, run) {
   const now = stub(i, hours), made = run < s.runs.length;
   return LINES.filter(([, key]) => key !== 'statePrograms' || now.statePrograms).map(([name, key]) => {
-    const year = toCents(yearTo(i, key, run - (made ? 0 : 1)) + (made ? 0 : now[key] || 0));
+    const year = round2(yearTo(i, key, run - (made ? 0 : 1)) + (made ? 0 : now[key] || 0));
     return `<tr class="${key === 'net' ? 'home' : ''}"><td>${name}</td>${now[key] === null
       ? '<td colspan="2">You type this in</td>' : `<td>${n(key, now[key])}</td><td>${n('y-' + key, year)}</td>`}</tr>`;
   }).join('');
@@ -1055,7 +1055,7 @@ function hoursTo(i, value, field) {
   if (field !== document.activeElement) app.querySelector(`#h${i}`).value = s.hours[i];
   if (moved) return choose();
   for (const [, key] of LINES) if (x[key] !== null) {
-    set(key, x[key]); set('y-' + key, toCents(yearTo(i, key, s.runs.length - 1) + x[key]));
+    set(key, x[key]); set('y-' + key, round2(yearTo(i, key, s.runs.length - 1) + x[key]));
   }
 }
 function choose() {
