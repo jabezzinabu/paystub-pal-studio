@@ -131,7 +131,11 @@
   }
 
   .stub .total td {
-    @apply border-t-2 border-foreground pb-8 pt-3 text-[0.9375rem] font-extrabold sm:text-[1.0625rem];
+    @apply whitespace-nowrap border-t-2 border-foreground pb-8 pt-3 text-[0.9375rem] font-extrabold sm:text-[1.0625rem];
+  }
+
+  .stub .by-year td {
+    @apply whitespace-nowrap;
   }
 
   /* The column that adds itself up */

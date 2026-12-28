@@ -61,10 +61,10 @@ function TryIt() {
     <div className="w-full max-w-[470px]" onPointerDown={takeOver} onKeyDown={takeOver}>
       <div className="mx-3.5 rounded-t-2xl bg-background px-4 pb-4 pt-3 sm:px-6">
         <div className="flex items-center justify-between gap-3 pb-1">
-          <p className="font-bold">Try it: type hours</p>
+          <p className="whitespace-nowrap font-bold">Try it: type hours</p>
           <select
             id="sample-state" aria-label="State they work in" value={state} onChange={(e) => setState(e.target.value)}
-            className="h-11 max-w-36 rounded-lg bg-transparent text-right font-semibold text-pen"
+            className="h-11 min-w-0 max-w-36 rounded-lg bg-transparent text-right font-semibold text-pen"
           >
             {STATES.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
           </select>
@@ -134,7 +134,7 @@ function YearAddsUp() {
           Next payday already knows this one
         </h2>
         <div className="mt-8 grid lg:grid-cols-[1fr_1.05fr] lg:gap-16">
-          <div className="sticky top-2 z-[1] h-fit self-start rounded-3xl bg-canary px-4 pb-1 pt-6 lg:order-last lg:top-24 lg:px-8 lg:pb-8 lg:pt-12">
+          <div className="sticky top-2 z-[1] h-fit self-start rounded-3xl bg-canary px-1.5 pb-1 pt-6 lg:order-last lg:top-24 lg:px-8 lg:pb-8 lg:pt-12">
             <div className="mx-auto max-w-[470px]">
               <PaperStub
                 printKey="year" brief sample name={SAMPLE_CREW[0].name} company={COMPANY}

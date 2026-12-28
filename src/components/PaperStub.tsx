@@ -82,17 +82,17 @@ export function PaperStub({ printKey, name, company, figures: stub, sample, stat
       <div className="slot" />
       <div className="out">
         <div className="stub" key={printKey}>
-          <div className="flex items-start justify-between gap-3 border-b-2 border-foreground pb-3.5">
-            <div className="min-w-0">
-              <p className="truncate text-lg font-bold leading-tight">{name}</p>
-              <p className="text-sm text-muted-foreground">
-                {company}<br />
-                {shortDate(dates.pay_period_start)} to {shortDate(dates.pay_period_end)}, paid {shortDate(dates.pay_date)}
-              </p>
+          <div className="border-b-2 border-foreground pb-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0 truncate text-lg font-bold leading-tight">{name}</p>
+              {sample && (
+                <span className="-mb-2 -rotate-3 rounded-md border-2 border-pen px-2 py-0.5 text-sm font-bold text-pen">Sample</span>
+              )}
             </div>
-            {sample && (
-              <span className="-rotate-3 rounded-md border-2 border-pen px-2 py-0.5 text-sm font-bold text-pen">Sample</span>
-            )}
+            <p className="text-sm text-muted-foreground">
+              {company}<br />
+              {shortDate(dates.pay_period_start)} to {shortDate(dates.pay_period_end)}, paid {shortDate(dates.pay_date)}
+            </p>
           </div>
           <table className={brief ? 'by-year' : undefined}>
             <thead>

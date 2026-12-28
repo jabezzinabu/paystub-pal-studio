@@ -102,6 +102,8 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
   const downloadZip = useDownloadZip();
 
   const [period, setPeriod] = useState<Period>(() => (lastPeriod && nextPeriod(lastPeriod)) || firstPeriod(new Date()));
+  // Only a first payday, or one we couldn't guess, needs its dates looked at
+  const [datesOpen, setDatesOpen] = useState(!lastPeriod || !nextPeriod(lastPeriod));
   const [entries, setEntries] = useState<Record<string, PaydayEntry>>({});
   const [picked, setPicked] = useState(crew[0].id);
   const [making, setMaking] = useState(false);
@@ -148,6 +150,7 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
     .map(({ message, rows }) => ({ message, names: rows.filter((row) => people[row].paid).map((row) => crew[row].first_name) }))
     .filter(({ names }) => names.length > 0);
   const frequency = problem ? null : frequencyFor(period, crew[0]);
+  const showDates = datesOpen || !frequency;
   const lastHours = people.filter((one) => one.lastHours && !entryOf(one.person.id).hours);
 
   const make = async () => {
@@ -186,6 +189,7 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
               setPeriod(next || { pay_period_start: '', pay_period_end: '', pay_date: '' });
               setEntries({});
               setMade(null);
+              setDatesOpen(!next);
             }}>
               {next ? `Start the ${shortDate(next.pay_date)} payday` : 'Start another payday'}
             </Button>
@@ -217,7 +221,7 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
         <div className="flex-1 px-4 py-8 md:px-8 md:py-12">
           <h1>{period.pay_date ? `Payday is ${shortDate(period.pay_date)}` : 'When is payday?'}</h1>
 
-          <div className="mt-5 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
+          {showDates && <div className="mt-5 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
             {([
               ['pay_period_start', 'First day worked'],
               ['pay_period_end', 'Last day worked'],
@@ -225,16 +229,23 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
             ] as const).map(([field, name]) => (
               <div key={field} className="space-y-1">
                 <Label htmlFor={field} className="text-muted-foreground">{name}</Label>
-                <Input id={field} type="date" value={period[field]} onChange={(e) => setPeriod({ ...period, [field]: e.target.value })} />
+                <Input id={field} type="date" value={period[field]} onChange={(e) => {
+                  setDatesOpen(true);
+                  setPeriod({ ...period, [field]: e.target.value });
+                }} />
               </div>
             ))}
-          </div>
-          <p className={cn('mt-2 text-sm', problem ? 'text-destructive' : 'text-muted-foreground')}>
+          </div>}
+          <p className={cn('mt-2', problem ? 'text-destructive' : 'text-muted-foreground')}>
+            {!showDates && `For work from ${shortDate(period.pay_period_start)} to ${shortDate(period.pay_period_end)}. `}
             {problem || (frequency ? `Taxes are worked out for people paid ${HOW_OFTEN[frequency]}.` : 'These dates don’t show how often people are paid. Set it on each person’s page.')}
           </p>
           {historyFailed && <p className="mt-2 text-sm text-destructive">Earlier paydays didn’t load. Reload the page before you make stubs.</p>}
 
-          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 md:mt-6">
+            {!showDates && (
+              <button type="button" className="h-11 font-semibold text-pen hover:underline" onClick={() => setDatesOpen(true)}>Change dates</button>
+            )}
             <button type="button" className="h-11 font-semibold text-pen hover:underline" onClick={onAdd}>Add someone</button>
             <Link to="/generate" className="flex h-11 items-center font-semibold text-pen hover:underline">Upload a spreadsheet</Link>
             {lastHours.length > 0 && (
