@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,6 +13,13 @@ const longDate = (date: string) =>
 export function PlanSettings({ billing }: { billing: Billing }) {
   const { toast } = useToast();
   const [opening, setOpening] = useState(false);
+
+  // The browser's Back button can bring this page back just as it was left
+  useEffect(() => {
+    const reset = () => setOpening(false);
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
 
   const failed = FAILED_PAYMENT.includes(billing.status);
   const running = billing.has_plan || failed;
