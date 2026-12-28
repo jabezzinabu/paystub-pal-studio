@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,6 +23,8 @@ export default function Auth() {
   
   const { signIn, signUp, signInWithGoogle, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isNew = searchParams.has('new');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -133,18 +135,20 @@ export default function Auth() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md animate-fade-in">
-        <div className="flex items-center justify-center gap-2 mb-8">
+        <Link to="/" className="flex items-center justify-center gap-2 mb-8">
           <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
             <FileText className="h-6 w-6 text-primary-foreground" />
           </div>
           <span className="text-2xl font-bold text-foreground">Paystub Buddy</span>
-        </div>
+        </Link>
 
         <Card className="border shadow-lg">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Welcome</CardTitle>
+            <CardTitle className="text-2xl">{isNew ? 'Create your employer account' : 'Welcome'}</CardTitle>
             <CardDescription>
-              Sign in to your account or create a new one
+              {isNew
+                ? 'For employers making stubs for wages they pay. No card needed.'
+                : 'Sign in to your account or create a new one'}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -163,7 +167,7 @@ export default function Auth() {
               <span className="text-xs text-muted-foreground">or use your email</span>
               <div className="h-px flex-1 bg-border" />
             </div>
-            <Tabs defaultValue="signin" className="w-full">
+            <Tabs defaultValue={isNew ? 'signup' : 'signin'} className="w-full">
               <TabsList className="grid w-full grid-cols-2 mb-6">
                 <TabsTrigger value="signin">Sign In</TabsTrigger>
                 <TabsTrigger value="signup">Sign Up</TabsTrigger>
