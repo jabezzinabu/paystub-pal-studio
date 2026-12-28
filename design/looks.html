@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Two looks to compare</title>
+<meta name="claude:search" content="A working mock-up of a payroll app in two visual styles. Change a made-up crew's hours, make their pay stubs, then start the next payday and watch the year-to-date totals carry over. One style prints a paper stub on yellow, the other shows pay as sliding bars on deep green.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:light}
+body{margin:0;overflow-x:clip;font:16px/1.5 var(--font);background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+body[data-look=paper]{--font:"Schibsted Grotesk",system-ui,sans-serif;--bg:#fff;--ink:#17150f;--soft:#6b675c;--line:#e7e4da;--field:#ffd21f;--act:#17150f;--on:#fff;--pen:#1b49d6;--pickbg:#17150f;--pickink:#fff}
+body[data-look=bars]{--font:"Hanken Grotesk",system-ui,sans-serif;--bg:#103c37;--ink:#f1fbf6;--soft:#a5cbbf;--line:#28584f;--field:#184a43;--act:#ffb48c;--on:#2b1408;--pen:#ffb48c;--pickbg:#0a2a26;--pickink:#f1fbf6}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px}
+:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px max(16px,3vw);background:var(--pickbg);color:var(--pickink);font-size:14px}
+.pick span{opacity:.75}
+.seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:#ffffff1f}
+.seg button{padding:0 16px;border-radius:999px;min-height:40px;font-weight:600}
+.seg button[aria-pressed=true]{background:#fff;color:#17150f}
+h1,h2,p{margin:0}
+.go{padding:0 24px;min-height:54px;border-radius:12px;background:var(--act);color:var(--on);font-weight:700;font-size:17px;transition:transform .15s,box-shadow .15s}
+.go:hover{transform:translateY(-2px)}.go:active{transform:none}
+.top{display:flex;align-items:center;gap:6px 24px;flex-wrap:wrap}
+.top nav{display:flex;gap:4px}
+.top nav button{padding:0 14px;border-radius:10px;font-weight:500;color:var(--soft)}
+.top nav button[aria-current=page]{color:var(--ink);font-weight:700}
+.co{margin-left:auto;font-weight:500;color:var(--soft)}
+select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;max-width:170px}
+label.st{display:flex;align-items:center;gap:10px;color:var(--soft)}
+label.st select{color:var(--ink)}
+
+/* Look 1 */
+.paper{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:calc(100vh - 64px)}
+.paper .side{padding:18px max(16px,3vw) 0;display:flex;flex-direction:column}
+.paper .top nav button[aria-current=page]{box-shadow:inset 0 -3px var(--field);border-radius:0}
+.paper h1{font-size:clamp(34px,4.6vw,58px);line-height:1.02;font-weight:800;letter-spacing:-.03em;margin:clamp(22px,4vw,48px) 0 10px;text-wrap:balance}
+.paper .sub{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;color:var(--soft);margin-bottom:18px}
+.crew{list-style:none;margin:0;padding:0}
+.crew li{display:grid;grid-template-columns:minmax(0,1fr) auto 7.2em;gap:14px;align-items:center;padding:12px;margin:0 -12px;border-top:1px solid var(--line);transition:background .2s}
+.crew li.on{background:#fff6cf}
+.who{text-align:left;padding:0;line-height:1.3}
+.who b{display:block;font-size:18px}.who span{color:var(--soft);font-size:14px}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:#fff}
+.step button{width:44px;font-size:20px}
+.step input{width:3.4em;min-height:44px;text-align:center;border:0;background:none;color:var(--pen);font-weight:700;font-size:18px;appearance:textfield;-moz-appearance:textfield}
+.step input::-webkit-inner-spin-button{appearance:none}
+.net{text-align:right;font-weight:700;font-size:19px}
+.foot{position:sticky;bottom:0;margin:auto max(-3vw,-60px) 0;padding:16px max(16px,3vw);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;background:#fff;border-top:1px solid var(--ink)}
+.foot p{line-height:1.2}.foot p b{display:block;font-size:26px;letter-spacing:-.02em}
+.foot p span{color:var(--soft);font-size:14px}
+.field{background:var(--field);padding:clamp(24px,4vw,56px) max(16px,3vw);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.slot{width:min(100%,470px);height:16px;border-radius:9px;background:var(--ink);position:relative;z-index:2;box-shadow:0 3px 0 #00000026}
+.out{width:min(calc(100% - 28px),440px);overflow:hidden;padding:0 0 22px}
+.stub{background:#fff;color:#17150f;padding:24px 24px 0;filter:drop-shadow(0 12px 14px #7a5b0040);--soft:#6b675c;--line:#e7e4da;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),95% 100%,90% calc(100% - 9px),85% 100%,80% calc(100% - 9px),75% 100%,70% calc(100% - 9px),65% 100%,60% calc(100% - 9px),55% 100%,50% calc(100% - 9px),45% 100%,40% calc(100% - 9px),35% 100%,30% calc(100% - 9px),25% 100%,20% calc(100% - 9px),15% 100%,10% calc(100% - 9px),5% 100%,0 calc(100% - 9px))}
+.printing .stub{animation:print .95s steps(16)}
+@keyframes print{from{transform:translateY(-101%)}}
+.stub header{display:flex;justify-content:space-between;gap:12px;align-items:start;padding-bottom:14px;border-bottom:2px solid #17150f}
+.stub header b{display:block;font-size:19px;line-height:1.2}
+.stub header span{color:var(--soft);font-size:14px}
+.tag{border:2px solid #1b49d6;color:#1b49d6!important;font-weight:700;padding:2px 9px;border-radius:6px;transform:rotate(-4deg)}
+.stub table,.sheet table{width:100%;border-collapse:collapse}
+.stub td,.stub th{padding:7px 0;text-align:right;font-size:15px}
+.stub th{color:var(--soft);font-weight:400;font-size:14px;padding-top:12px}
+.stub td:first-child,.stub th:first-child,.sheet td:first-child,.sheet th:first-child{text-align:left}
+.stub .home td{border-top:2px solid #17150f;font-weight:800;font-size:19px;padding:12px 0 26px}
+.hit{animation:hit .9s}
+@keyframes hit{0%{background:#ffe88a}}
+.paper .names{display:grid;gap:0;margin-bottom:24px}
+.names button{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px;margin:0 -12px;border-top:1px solid var(--line);text-align:left;font-size:17px}
+.names button[aria-pressed=true]{background:#fff6cf;font-weight:700}
+.lead{font-size:18px;max-width:34em;margin-bottom:22px}
+.acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:28px}
+.alt{padding:0 20px;min-height:54px;border-radius:12px;border:1.5px solid var(--ink);font-weight:700}
+
+/* Look 2 */
+.bars{max-width:1280px;margin:auto;padding:18px max(16px,3vw) 40px;min-height:calc(100vh - 64px);display:flex;flex-direction:column}
+.bars .top nav button[aria-current=page]{background:var(--field)}
+.big{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between;margin:clamp(24px,4vw,52px) 0 clamp(18px,2.6vw,34px)}
+.big h1{font-weight:500;font-size:20px;color:var(--soft)}
+.big .sum{font-weight:300;font-size:clamp(52px,10vw,124px);line-height:.95;letter-spacing:-.045em}
+.lane{display:grid;grid-template-columns:11em minmax(0,1fr) 7em;gap:8px 22px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.lane .who b{font-size:19px;font-weight:600}
+.track{position:relative;height:60px;border-radius:14px;background:var(--field)}
+.fill{position:absolute;inset:0 auto 0 0;display:flex;gap:2px;border-radius:14px;overflow:hidden;transition:width .35s cubic-bezier(.2,.9,.3,1.1)}
+.fill i{display:flex;align-items:center;padding-left:14px;font-style:normal;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;transition:flex-grow .35s}
+.fill .h{background:#ffb48c;color:#2b1408}.fill .t{background:#7fb8a6;color:#0a2a26;padding-left:10px}
+.track .grip{position:absolute;top:10px;bottom:10px;width:6px;margin-left:-13px;border-radius:3px;background:#2b140899;transition:left .35s cubic-bezier(.2,.9,.3,1.1);pointer-events:none}
+.track input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.track:focus-within{outline:3px solid #fff;outline-offset:2px}
+.lane .net{font-weight:600;font-size:22px}
+.bars .end{margin-top:auto;padding-top:24px;display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center;justify-content:space-between}
+.bars .end p{color:var(--soft);max-width:36em}
+.two{display:grid;grid-template-columns:13em minmax(0,1fr);gap:28px;margin-top:clamp(20px,3vw,40px)}
+.bars .names{display:grid;gap:4px;align-content:start}
+.bars .names button{border:0;margin:0;border-radius:12px;padding:8px 14px;color:var(--soft)}
+.bars .names button[aria-pressed=true]{background:var(--field);color:var(--ink)}
+.bars .names small{display:none}
+.sheet{background:#f1fbf6;color:#0d2f2b;border-radius:26px;padding:clamp(20px,3vw,40px);--soft:#4f7168;--line:#cfe5dc}
+.rise .sheet{animation:rise .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes rise{from{transform:translateY(40px);opacity:0}}
+.sheet .hd{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;color:var(--soft)}
+.sheet .hd b{color:#0d2f2b;font-size:18px}
+.sheet .sum{font-weight:300;font-size:clamp(46px,7.4vw,92px);letter-spacing:-.045em;line-height:1;margin:18px 0 4px}
+.split{display:flex;gap:3px;height:54px;border-radius:12px;overflow:hidden;margin:20px 0 14px}
+.split i{font-style:normal;font-size:14px;font-weight:600;padding:0 12px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;transition:flex-grow .5s}
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:36px;align-items:end}
+.sheet td,.sheet th{padding:8px 0;text-align:right;border-top:1px solid var(--line)}
+.sheet th{border:0;font-weight:500;color:var(--soft);font-size:14px}
+.sheet .home td{font-weight:700;font-size:18px}
+.yr{display:flex;align-items:end;gap:10px;height:190px}
+.yr div{flex:1;max-width:84px;display:flex;flex-direction:column;justify-content:end;height:100%;font-size:14px;color:var(--soft);text-align:center}
+.yr i{display:block;border-radius:10px 10px 4px 4px;background:#7fb8a6;animation:grow .7s cubic-bezier(.2,.9,.3,1.1)}
+.yr div.now i{background:#ff8f5a}.yr b{color:#0d2f2b;font-size:14px}
+@keyframes grow{from{height:0}}
+
+@media(max-width:900px){
+ .paper,.two,.cols{grid-template-columns:minmax(0,1fr)}
+ .paper .side{display:contents}
+ .paper .side>*{margin-left:max(16px,3vw);margin-right:max(16px,3vw)}
+ .paper .top{margin-top:12px}
+ .paper .field{order:2}.paper .foot{order:3;margin:0}
+ .bars .names{display:flex;overflow-x:auto;gap:6px}.bars .names button{flex:none}
+}
+@media(max-width:600px){
+ .pick span{display:none}
+ .co{display:none}
+ .crew li{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+ .crew .net{grid-column:1/-1;display:flex;justify-content:space-between;font-size:17px}
+ .crew .net::before{content:"Take-home";font-weight:400;color:var(--soft)}
+ .lane{grid-template-columns:minmax(0,1fr) auto}.lane .track{grid-row:2;grid-column:1/-1}
+ .foot .go,.bars .go,.acts .go{width:100%}
+ .stub{padding:20px 16px 0}.stub td{font-size:14px}
+ .seg button{padding:0 12px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+</head><body>
+<div class="pick">
+  <strong>Paystub Buddy</strong>
+  <div class="seg" role="group" aria-label="Look">
+    <button type="button" id="look-paper" data-look="paper">Look 1: Paper</button>
+    <button type="button" id="look-bars" data-look="bars">Look 2: Bars</button>
+  </div>
+  <span>Made-up crew. Everything works, so try it.</span>
+</div>
+<div id="app"></div>
+<script>
+(() => {
+// Federal tables, checked against the IRS and SSA. State rules are in stateTaxes.ts.
+const RATES = [0.10, 0.12, 0.22, 0.24, 0.32, 0.35, 0.37];
+// Only the thresholds are typed in. The tax at each step is worked out, so it can't be mistyped.
+function bracketsFrom(thresholds) {
+    const starts = [0, ...thresholds];
+    let baseTax = 0;
+    return starts.map((min, i) => {
+        if (i > 0)
+            baseTax += (min - starts[i - 1]) * RATES[i - 1];
+        return { min, max: starts[i + 1] ?? Infinity, rate: RATES[i], baseTax: Math.round(baseTax * 100) / 100 };
+    });
+}
+/**
+ * Sources, read Dec 27, 2026:
+ * 2025: Rev. Proc. 2024-40 brackets. The 2025 withholding tables kept the $15,000 / $30,000 / $22,500
+ *       deduction after the mid-year law change, so those stay here on purpose.
+ * 2026: Rev. Proc. 2025-32 and the 2026 Pub. 15-T.
+ * 2027: Rev. Proc. 2026-35 and the 2027 Pub. 15-T.
+ * Wage bases: SSA, Contribution and Benefit Base.
+ */
+const FEDERAL_TAX_YEARS = {
+    2025: {
+        brackets: {
+            single: bracketsFrom([11925, 48475, 103350, 197300, 250525, 626350]),
+            married_filing_jointly: bracketsFrom([23850, 96950, 206700, 394600, 501050, 751600]),
+            married_filing_separately: bracketsFrom([11925, 48475, 103350, 197300, 250525, 375800]),
+            head_of_household: bracketsFrom([17000, 64850, 103350, 197300, 250500, 626350]),
+        },
+        standardDeduction: { single: 15000, married_filing_jointly: 30000, married_filing_separately: 15000, head_of_household: 22500 },
+        socialSecurityWageBase: 176100,
+    },
+    2026: {
+        brackets: {
+            single: bracketsFrom([12400, 50400, 105700, 201775, 256225, 640600]),
+            married_filing_jointly: bracketsFrom([24800, 100800, 211400, 403550, 512450, 768700]),
+            married_filing_separately: bracketsFrom([12400, 50400, 105700, 201775, 256225, 384350]),
+            head_of_household: bracketsFrom([17700, 67450, 105700, 201750, 256200, 640600]),
+        },
+        standardDeduction: { single: 16100, married_filing_jointly: 32200, married_filing_separately: 16100, head_of_household: 24150 },
+        socialSecurityWageBase: 184500,
+    },
+    2027: {
+        brackets: {
+            single: bracketsFrom([12800, 52025, 109125, 208325, 264550, 661375]),
+            married_filing_jointly: bracketsFrom([25600, 104050, 218250, 416650, 529100, 793650]),
+            married_filing_separately: bracketsFrom([12800, 52025, 109125, 208325, 264550, 396825]),
+            head_of_household: bracketsFrom([18250, 69650, 109100, 208300, 264550, 661350]),
+        },
+        standardDeduction: { single: 16600, married_filing_jointly: 33200, married_filing_separately: 16600, head_of_household: 24925 },
+        socialSecurityWageBase: 192300,
+    },
+};
+const LATEST_TAX_YEAR = Math.max(...Object.keys(FEDERAL_TAX_YEARS).map(Number));
+// Pub. 15-T, Worksheet 1A. Line 1g applies to a 2020 or later Form W-4. An older form
+// counts allowances instead (line 1k) and does not get the line 1g amount.
+const W4_2020_ADJUSTMENT = {
+    single: 8600,
+    married_filing_jointly: 12900,
+    married_filing_separately: 8600,
+    head_of_household: 8600,
+};
+const WITHHOLDING_ALLOWANCE = 4300;
+const SOCIAL_SECURITY_RATE = 0.062;
+const MEDICARE_RATE = 0.0145;
+// Employers withhold this on pay above $200,000 in the calendar year, whatever the filing status.
+const ADDITIONAL_MEDICARE_RATE = 0.009;
+const ADDITIONAL_MEDICARE_THRESHOLD = 200000;
+// Get the number of pay periods per year based on frequency
+function getPayPeriodsPerYear(payFrequency) {
+    switch (payFrequency) {
+        case 'weekly': return 52;
+        case 'bi-weekly': return 26;
+        case 'semi-monthly': return 24;
+        case 'monthly': return 12;
+        default: return 26;
+    }
+}
+/** The year whose tables apply. Throws for a year without tables instead of quietly using old ones. */
+function getTaxYear(payDate) {
+    const year = payDate.getFullYear();
+    if (!FEDERAL_TAX_YEARS[year]) {
+        throw new Error(`There are no tax tables for ${year} yet. Enter the taxes by hand for this pay date.`);
+    }
+    return year;
+}
+/** Reads YYYY-MM-DD as a calendar day. new Date('2027-01-01') is still December 31 in the US. */
+function parsePayDate(value) {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Date(year, month - 1, day);
+}
+
+/**
+ * State income tax withholding and the state programs taken from an employee's pay, for wages paid in 2027.
+ *
+ * Read Dec 27, 2026. "published" means the state has released these figures for 2027, or says its current
+ * ones carry on. "latest" means it had not released 2027 figures yet, so its most recent ones are used and
+ * the person running payroll is told. Pay dates outside 2027 are not calculated: state tables change every
+ * year, and several changed in the middle of 2026.
+ *
+ * When a new year is added, re-read every source below. Do not carry a year forward.
+ */
+const STATE_TAX_YEAR = 2027;
+const SOCIAL_SECURITY_BASE = 192300;
+function fromBrackets(income, brackets) {
+    if (income <= 0)
+        return 0;
+    let tax = 0;
+    let running = 0;
+    for (let i = 0; i < brackets.length; i++) {
+        const [start, rate, base] = brackets[i];
+        if (i > 0) {
+            const [previousStart, previousRate] = brackets[i - 1];
+            running += (start - previousStart) * previousRate;
+        }
+        if (base !== undefined)
+            running = base;
+        if (income > start)
+            tax = running + (income - start) * rate;
+    }
+    return tax;
+}
+const isJoint = (input) => input.filingStatus === 'married_filing_jointly';
+const isHeadOfHousehold = (input) => input.filingStatus === 'head_of_household';
+const above = (amount, floor) => Math.max(0, amount - floor);
+// Several states give a couple more room only when one spouse has no job, which the app does not ask.
+// Those rules use the two-job amount, because withholding too much comes back as a refund.
+const BOTH_WORK = 'For a married couple this assumes both spouses work, which withholds more.';
+const NJ_NOTE = 'Uses Table A or B by filing status. An employee whose NJ-W4 line 3 picks another table needs it done by hand.';
+const NO_INCOME_TAX_STATES = ['AK', 'FL', 'NV', 'NH', 'SD', 'TN', 'TX', 'WA', 'WY'];
+/** States the app will not work out, and why. The tax has to be typed in. */
+const BY_HAND_STATES = {
+    CT: 'Connecticut uses a code from Form CT-W4 and its own lookup tables, so enter the state tax by hand.',
+    HI: 'Hawaii has not adopted its 2027 tables yet, so enter the state tax by hand.',
+    MD: 'Maryland withholds state and county tax together, and the app does not know the county, so enter it by hand.',
+};
+const NEW_YORK_SHARED = [
+    [0, 0.038], [8500, 0.043, 323], [11700, 0.0505, 461], [13900, 0.053, 572], [80650, 0.058, 4109],
+];
+const STATE_RULES = {
+    AL: {
+        figures: 'latest',
+        source: 'Alabama withholding tables and instructions, Rev. January 2026',
+        note: 'The first state allowance counts as the personal exemption and any others as dependents.',
+        annualTax: (pay, input) => {
+            const { filingStatus: status, allowances, federalTax, periodsPerYear } = input;
+            const joint = isJoint(input);
+            const separate = status === 'married_filing_separately';
+            const steps = Math.ceil(above(pay, 25999) / 500);
+            let deduction;
+            if (joint)
+                deduction = pay >= 35500 ? 5000 : 8500 - 175 * steps;
+            else if (separate)
+                deduction = pay >= 17750 ? 2500 : 4250 - 88 * Math.ceil(above(pay, 12999) / 250);
+            else if (isHeadOfHousehold(input))
+                deduction = pay >= 35500 ? 2500 : 5200 - 135 * steps;
+            else
+                deduction = pay >= 35500 ? 2500 : 3000 - 25 * steps;
+            const personal = allowances === 0 ? 0 : joint || isHeadOfHousehold(input) ? 3000 : 1500;
+            const perDependent = pay <= 50000 ? 1000 : pay <= 100000 ? 500 : 300;
+            const income = pay - federalTax * periodsPerYear - deduction - personal
+                - perDependent * Math.max(0, allowances - 1);
+            return fromBrackets(income, joint ? [[0, 0.02], [1000, 0.04], [6000, 0.05]] : [[0, 0.02], [500, 0.04], [3000, 0.05]]);
+        },
+    },
+    AZ: {
+        figures: 'published',
+        source: 'Arizona Form A-4 employer instructions',
+        note: 'Arizona employees choose their own rate on Form A-4. This uses the 2% default.',
+        annualTax: (pay) => pay * 0.02,
+    },
+    AR: {
+        figures: 'latest',
+        source: 'Arkansas withholding tax formula, effective January 1, 2026',
+        annualTax: (pay, { allowances }) => {
+            let income = above(pay, 2470);
+            if (income < 100001)
+                income = Math.floor(income / 100) * 100 + 50;
+            let tax = 0;
+            if (income >= 26400) {
+                // Above $94,700 the amount subtracted falls by $10 for each $100, down to $79.90.
+                const subtract = income <= 94700
+                    ? 367.16
+                    : Math.max(79.9, 369.9 - 10 * Math.floor((income - 94701) / 100));
+                tax = income * 0.037 - subtract;
+            }
+            else if (income >= 16000)
+                tax = income * 0.034 - 287.97;
+            else if (income >= 11200)
+                tax = income * 0.03 - 223.97;
+            else if (income >= 5600)
+                tax = income * 0.02 - 111.98;
+            return Math.max(0, Math.round(tax) - 29 * allowances);
+        },
+    },
+    CA: {
+        figures: 'published',
+        source: 'California EDD, 2027 Withholding Schedules, Method B',
+        annualTax: (pay, input) => {
+            const { allowances, periodsPerYear } = input;
+            const wide = isHeadOfHousehold(input) || (isJoint(input) && allowances >= 2);
+            // The low income cutoff is printed for each pay period, already rounded.
+            const cutoffs = { 52: [376, 751], 26: [751, 1502], 24: [814, 1627], 12: [1627, 3255] };
+            const cutoff = cutoffs[periodsPerYear];
+            if (cutoff && pay / periodsPerYear <= cutoff[wide ? 1 : 0])
+                return 0;
+            const income = above(pay, wide ? 11800 : 5900);
+            const single = [
+                [0, 0.011], [11456, 0.022, 126.02], [27157, 0.044, 471.44], [42861, 0.066, 1162.42], [59498, 0.088, 2260.46],
+                [75197, 0.1023, 3641.97], [384109, 0.1133, 35243.67], [460927, 0.1243, 43947.15], [768213, 0.1353, 82142.8],
+                [1000000, 0.1463, 113503.58],
+            ];
+            const married = [
+                [0, 0.011], [22912, 0.022, 252.03], [54314, 0.044, 942.87], [85722, 0.066, 2324.82], [118996, 0.088, 4520.9],
+                [150394, 0.1023, 7283.92], [768218, 0.1133, 70487.32], [921854, 0.1243, 87894.28], [1000000, 0.1353, 97607.83],
+                [1536426, 0.1463, 170186.27],
+            ];
+            const head = [
+                [0, 0.011], [22927, 0.022, 252.2], [54316, 0.044, 942.76], [70018, 0.066, 1633.65], [86654, 0.088, 2731.63],
+                [102356, 0.1023, 4113.41], [522385, 0.1133, 47082.38], [626864, 0.1243, 58919.85], [1000000, 0.1353, 105300.65],
+                [1034000, 0.1463, 109900.85],
+            ];
+            return fromBrackets(income, isHeadOfHousehold(input) ? head : isJoint(input) ? married : single) - 173.8 * allowances;
+        },
+    },
+    CO: {
+        figures: 'published',
+        source: 'Colorado DR 1098, 2027',
+        annualTax: (pay, input) => fromBrackets(above(pay, isJoint(input) ? 11000 : isHeadOfHousehold(input) ? 8500 : 5500), [[0, 0.037], [25000, 0.042, 925], [100000, 0.044, 4075], [500000, 0.074, 21675], [750000, 0.079, 40175], [1000000, 0.084, 59925]]),
+    },
+    DE: {
+        figures: 'published',
+        source: 'Delaware employer withholding guide, table effective January 1, 2025',
+        annualTax: (pay, input) => fromBrackets(above(pay, isJoint(input) ? 6500 : 3250), [[0, 0], [2000, 0.022], [5000, 0.039, 66], [10000, 0.048, 261], [20000, 0.052, 741], [25000, 0.0555, 1001], [60000, 0.066, 2943.5]]) - 110 * input.allowances,
+    },
+    DC: {
+        figures: 'latest',
+        source: 'DC income tax rates, and the $4,300 allowance in OTR Tax Notice 2022-08',
+        annualTax: (pay, { allowances }) => fromBrackets(above(pay, 4300 * allowances), [[0, 0.04], [10000, 0.06, 400], [40000, 0.065, 2200], [60000, 0.085, 3500], [250000, 0.0925, 19650], [500000, 0.0975, 42775], [1000000, 0.1075, 91525]]),
+    },
+    GA: {
+        figures: 'latest',
+        source: "Georgia Employer's Tax Guide, updated September 2026",
+        note: BOTH_WORK,
+        annualTax: (pay, { allowances }) => above(pay, 15000 + 5000 * allowances) * 0.0499,
+    },
+    ID: {
+        figures: 'latest',
+        source: 'Idaho percentage computation table, July 23, 2026',
+        roundToDollar: true,
+        annualTax: (pay, input) => above(pay, isJoint(input) ? 32200 : 16100) * 0.053,
+    },
+    IL: {
+        figures: 'published',
+        source: 'Illinois Booklet IL-700-T, effective January 1, 2027',
+        annualTax: (pay, { allowances }) => above(pay, 3025 * allowances) * 0.0495,
+    },
+    IN: {
+        figures: 'published',
+        source: 'Indiana Departmental Notice 1, effective January 1, 2027',
+        note: 'Every Indiana county has its own tax too, and it is not included. Add it under Local Tax.',
+        annualTax: (pay, { allowances }) => above(pay, 1000 * allowances) * 0.029,
+    },
+    IA: {
+        figures: 'published',
+        source: 'Iowa withholding formula, effective January 1, 2027',
+        note: BOTH_WORK,
+        annualTax: (pay, input) => above(pay, isHeadOfHousehold(input) ? 20125 : 13400) * 0.038 - 40 * input.allowances,
+    },
+    KS: {
+        figures: 'published',
+        source: 'Kansas KW-100, for wages paid on or after July 1, 2024',
+        note: BOTH_WORK,
+        annualTax: (pay, { allowances }) => {
+            const allowed = allowances === 0 ? 0 : 9160 + 2320 * (allowances - 1);
+            return fromBrackets(above(pay, allowed), [[0, 0], [3605, 0.052], [26605, 0.0558, 1196]]);
+        },
+    },
+    KY: {
+        figures: 'published',
+        source: 'Kentucky DOR 2027 standard deduction notice, and the 2026 withholding formula for the 3.5% rate',
+        note: 'City and county payroll taxes are not included. Add them under Local Tax.',
+        annualTax: (pay) => above(pay, 3470) * 0.035,
+    },
+    LA: {
+        figures: 'latest',
+        source: 'Louisiana R-1306, effective January 1, 2026',
+        annualTax: (pay, input) => above(pay, isJoint(input) || isHeadOfHousehold(input) ? 25750 : 12875) * 0.0309,
+    },
+    ME: {
+        figures: 'published',
+        source: 'Maine withholding tables and instructions, 2027',
+        roundToDollar: true,
+        annualTax: (pay, input) => {
+            const joint = isJoint(input);
+            const [full, starts, ends] = joint ? [30350, 210850, 360850] : [13750, 105400, 180400];
+            const deduction = pay <= starts ? full : pay >= ends ? 0 : (full * (ends - pay)) / (ends - starts);
+            const income = above(pay, deduction + 5450 * input.allowances);
+            const tax = joint
+                ? fromBrackets(income, [[0, 0.058], [56500, 0.0675, 3277], [133750, 0.0715, 8491]])
+                : fromBrackets(income, [[0, 0.058], [28250, 0.0675, 1639], [66850, 0.0715, 4245]]);
+            return tax + 0.02 * above(income, joint ? 1545600 : 1030400);
+        },
+    },
+    MA: {
+        figures: 'latest',
+        source: 'Massachusetts Circular M, 2027 draft of December 11, 2026',
+        annualTax: (pay, input) => {
+            const { allowances, periodsPerYear, ficaTax, ytdGrossPay } = input;
+            if (allowances > 0 && pay < 8000)
+                return 0;
+            // Social Security and Medicare come off first, up to $2,000 for the year.
+            const ficaRoom = above(2000, ytdGrossPay * 0.0765);
+            const exemption = allowances > 0 ? 3400 + 1000 * allowances : 0;
+            const income = above(pay, Math.min(ficaTax, ficaRoom) * periodsPerYear + exemption);
+            return income * 0.05 + above(income, 1143700) * 0.04 - (isHeadOfHousehold(input) ? 120 : 0);
+        },
+    },
+    MI: {
+        figures: 'published',
+        source: 'Michigan Treasury calendar year tax information, 2027',
+        note: 'City income taxes such as Detroit\'s are not included. Add them under Local Tax.',
+        annualTax: (pay, { allowances }) => above(pay, 6100 * allowances) * 0.0425,
+    },
+    MN: {
+        figures: 'published',
+        source: 'Minnesota withholding instructions and tables, 2027',
+        annualTax: (pay, input) => fromBrackets(above(pay, 5500 * input.allowances), isJoint(input)
+            ? [[0, 0], [15100, 0.0535], [65380, 0.068, 2689.98], [214850, 0.0785, 12853.94], [363990, 0.0985, 24561.43]]
+            : [[0, 0], [4800, 0.0535], [39190, 0.068, 1839.87], [117780, 0.0785, 7183.99], [214540, 0.0985, 14779.65]]),
+    },
+    MS: {
+        figures: 'latest',
+        source: 'Mississippi payroll flowchart for 2026, with the 3.75% rate that House Bill 1 sets for 2027',
+        note: 'The first state allowance counts as the personal exemption and any others as dependents. ' + BOTH_WORK,
+        roundToDollar: true,
+        annualTax: (pay, input) => {
+            const head = isHeadOfHousehold(input);
+            const exemption = input.allowances === 0 ? 0 : (head ? 9500 : 6000) + 1500 * (input.allowances - 1);
+            return above(pay - (head ? 3400 : 2300) - exemption, 10000) * 0.0375;
+        },
+    },
+    MO: {
+        figures: 'published',
+        source: 'Missouri withholding formula, 2027',
+        note: `${BOTH_WORK} Kansas City and St. Louis earnings taxes are not included. Add them under Local Tax.`,
+        roundToDollar: true,
+        annualTax: (pay, input) => fromBrackets(above(pay, isHeadOfHousehold(input) ? 24925 : 16600), [[0, 0], [1392, 0.02], [2784, 0.025, 28], [4176, 0.03, 63], [5568, 0.035, 105], [6960, 0.04, 154], [8352, 0.045, 210], [9744, 0.047, 273]]),
+    },
+    MT: {
+        figures: 'published',
+        source: 'Montana Employer and Information Agent Guide, 2027',
+        note: BOTH_WORK,
+        roundToDollar: true,
+        annualTax: (pay, input) => fromBrackets(pay, isHeadOfHousehold(input) ? [[0, 0], [24925, 0.047], [122425, 0.054, 4583]] : [[0, 0], [16600, 0.047], [81600, 0.054, 3055]]),
+    },
+    NE: {
+        figures: 'published',
+        source: 'Nebraska Circular EN, 2027',
+        note: 'Employers with 25 or more employees must usually withhold at least 1.5% of pay.',
+        annualTax: (pay, input) => fromBrackets(above(pay, 2510 * input.allowances), isJoint(input)
+            ? [[0, 0], [8430, 0.0226], [13390, 0.0322, 112.1], [33360, 0.0369, 755.13], [51890, 0.0381, 1438.89], [64370, 0.0393, 1914.38], [85370, 0.0403, 2739.68]]
+            : [[0, 0], [3530, 0.0226], [6910, 0.0322, 76.39], [22450, 0.0369, 576.78], [32540, 0.0381, 949.1], [41310, 0.0393, 1283.24], [77590, 0.0403, 2709.04]]),
+    },
+    NJ: {
+        figures: 'published',
+        source: 'New Jersey percentage method tables, in effect since October 1, 2020',
+        note: NJ_NOTE,
+        annualTax: (pay, input) => fromBrackets(above(pay, 1000 * input.allowances), isJoint(input) || isHeadOfHousehold(input)
+            ? [[0, 0.015], [20000, 0.02, 300], [50000, 0.027, 900], [70000, 0.039, 1440], [80000, 0.061, 1830], [150000, 0.07, 6100], [500000, 0.099, 30600], [1000000, 0.118, 80100]]
+            : [[0, 0.015], [20000, 0.02, 300], [35000, 0.039, 600], [40000, 0.061, 795], [75000, 0.07, 2930], [500000, 0.099, 32680], [1000000, 0.118, 82180]]),
+    },
+    NM: {
+        figures: 'latest',
+        source: 'New Mexico FYI-104 for 2026, as republished by the USDA National Finance Center',
+        annualTax: (pay, input) => {
+            if (isJoint(input)) {
+                return fromBrackets(pay, [[0, 0], [16100, 0.015], [24100, 0.032, 120], [41100, 0.043, 664], [66100, 0.047, 1739], [116100, 0.049, 4089], [331100, 0.059, 14624]]);
+            }
+            if (isHeadOfHousehold(input)) {
+                return fromBrackets(pay, [[0, 0], [12075, 0.015], [20075, 0.032, 120], [37075, 0.043, 664], [62075, 0.047, 1739], [112075, 0.049, 4089], [327075, 0.059, 14624]]);
+            }
+            return fromBrackets(pay, [[0, 0], [8050, 0.015], [13550, 0.032, 82.5], [24550, 0.043, 434.5], [41550, 0.047, 1165.5], [74550, 0.049, 2716.5], [218050, 0.059, 9748]]);
+        },
+    },
+    NY: {
+        figures: 'published',
+        source: 'New York NYS-50-T-NYS, effective January 1, 2027',
+        note: 'New York City and Yonkers taxes are not included. Add them under Local Tax.',
+        annualTax: (pay, input) => {
+            const joint = isJoint(input);
+            const income = above(pay, (joint ? 7950 : 7400) + 1000 * input.allowances);
+            // At the top, one rate applies to all of it.
+            if (income >= (joint ? 2155350 : 1077550)) {
+                return income * (income >= 25000000 ? 0.117 : income >= 5000000 ? 0.111 : 0.1045);
+            }
+            return fromBrackets(income, joint
+                ? [...NEW_YORK_SHARED, [96800, 0.0647, 5046], [107650, 0.0697, 5748], [157650, 0.0792, 9231], [211550, 0.063, 13497], [323200, 0.1414, 20531], [373200, 0.0735, 27599], [1077550, 0.0765, 79369]]
+                : [...NEW_YORK_SHARED, [96800, 0.0694, 5046], [107650, 0.0744, 5799], [157650, 0.063, 9517], [215400, 0.1187, 13155], [265400, 0.0735, 19091]]);
+        },
+    },
+    NC: {
+        figures: 'published',
+        source: 'North Carolina NC-30, 2027',
+        roundToDollar: true,
+        annualTax: (pay, input) => above(pay, (isHeadOfHousehold(input) ? 19125 : 12750) + 2500 * input.allowances) * 0.0359,
+    },
+    ND: {
+        figures: 'latest',
+        source: 'North Dakota withholding rates and instructions, 2026',
+        roundToDollar: true,
+        annualTax: (pay, input) => fromBrackets(pay, isJoint(input)
+            ? [[0, 0], [57500, 0.0195], [168525, 0.025, 2164.99]]
+            : isHeadOfHousehold(input)
+                ? [[0, 0], [78475, 0.0195], [289675, 0.025, 4118.4]]
+                : [[0, 0], [57625, 0.0195], [258450, 0.025, 3916.09]]),
+    },
+    OH: {
+        figures: 'published',
+        source: 'Ohio percentage method and optional computer formula, effective August 1, 2026',
+        note: 'City and school district taxes are not included. Add them under Local Tax.',
+        annualTax: (pay, { allowances }) => fromBrackets(above(pay, 650 * allowances), [[0, 0.016], [26050, 0.0299, 416.8], [100000, 0.034, 2627.91]]),
+    },
+    OK: {
+        figures: 'published',
+        source: 'Oklahoma Packet OW-2, 2027',
+        roundToDollar: true,
+        annualTax: (pay, input) => fromBrackets(above(pay, 1000 * input.allowances), isJoint(input)
+            ? [[0, 0], [20200, 0.025], [22500, 0.035, 57.5], [27100, 0.045, 218.5]]
+            : [[0, 0], [10100, 0.025], [11250, 0.035, 28.75], [13550, 0.045, 109.25]]),
+    },
+    OR: {
+        figures: 'published',
+        source: 'Oregon withholding tax formulas, 150-206-436 (Rev. 12-09-26)',
+        note: "The Workers' Benefit Fund charge goes by hours worked and is not included.",
+        annualTax: (pay, input) => {
+            const { federalTax, periodsPerYear } = input;
+            const joint = isJoint(input);
+            const wide = joint || input.allowances >= 3;
+            const step = joint ? 10000 : 5000;
+            const phaseOutStart = joint ? 250000 : 125000;
+            const stepsPast = pay < phaseOutStart ? 0 : Math.floor((pay - phaseOutStart) / step) + 1;
+            const federalLimit = Math.max(0, 9000 - 1800 * stepsPast);
+            const base = pay - Math.min(federalTax * periodsPerYear, federalLimit) - (wide ? 6000 : 3000);
+            if (base <= 0)
+                return 0;
+            const allowances = pay > (joint ? 200000 : 100000) ? 0 : input.allowances;
+            const brackets = pay < 50000
+                ? wide
+                    ? [[0, 0.0475, 272], [9400, 0.0675, 719], [23500, 0.0875, 1671]]
+                    : [[0, 0.0475, 272], [4700, 0.0675, 495], [11750, 0.0875, 971]]
+                : wide
+                    ? [[23500, 0.0875, 1399], [250000, 0.099, 21218]]
+                    : [[11750, 0.0875, 699], [125000, 0.099, 10608]];
+            return fromBrackets(base, brackets) - 272 * allowances;
+        },
+    },
+    PA: {
+        figures: 'published',
+        source: 'Pennsylvania REV-415',
+        note: 'Local earned income tax is not included. Add it under Local Tax.',
+        // Pennsylvania taxes what goes into a 401(k), so this starts from gross pay.
+        annualTax: (_pay, { grossPay, periodsPerYear }) => grossPay * periodsPerYear * 0.0307,
+    },
+    RI: {
+        figures: 'published',
+        source: 'Rhode Island withholding tax booklet, 2027',
+        annualTax: (pay, { allowances }) => fromBrackets(above(pay, pay > 300350 ? 0 : 1000 * allowances), [[0, 0.0375], [84700, 0.0475, 3176.25], [192550, 0.0599, 8299.13], [1000000, 0.0699, 56665.39]]),
+    },
+    SC: {
+        figures: 'published',
+        source: 'South Carolina WH-1603F, 2027',
+        annualTax: (pay, { allowances }) => {
+            const deduction = allowances > 0 ? Math.min(3750, pay * 0.1) : 0;
+            return fromBrackets(above(pay, deduction + 2250 * allowances), [[0, 0.0199], [19000, 0.0521, 378.1]]);
+        },
+    },
+    UT: {
+        figures: 'published',
+        source: 'Utah Publication 14, effective June 1, 2026',
+        annualTax: (pay, input) => {
+            const joint = isJoint(input);
+            const credit = Math.max(0, (joint ? 970 : 485) - above(pay, joint ? 18696 : 9348) * 0.013);
+            return pay * 0.0445 - credit;
+        },
+    },
+    VT: {
+        figures: 'published',
+        source: 'Vermont GB-1210-2027',
+        annualTax: (pay, input) => fromBrackets(above(pay, 5600 * input.allowances), isJoint(input) || input.filingStatus === 'married_filing_separately'
+            ? [[0, 0], [12192, 0.0335], [99636, 0.066], [223632, 0.076], [334440, 0.0875]]
+            : [[0, 0], [4056, 0.0335], [56448, 0.066], [130956, 0.076], [268752, 0.0875]]),
+    },
+    VA: {
+        figures: 'published',
+        source: 'Virginia employer withholding tables, January 2027 and later',
+        annualTax: (pay, { allowances }) => fromBrackets(above(pay, 9200 + 930 * allowances), [[0, 0.02], [3000, 0.03, 60], [5000, 0.05, 120], [17000, 0.0575, 720]]),
+    },
+    WV: {
+        figures: 'published',
+        source: 'West Virginia IT-100.2A, March 2026',
+        note: 'Uses the standard table. An employee who checks line 5 of Form IT-104 has less withheld.',
+        roundToDollar: true,
+        annualTax: (pay, { allowances }) => fromBrackets(above(pay, 2000 * allowances), [[0, 0.0211], [7500, 0.0281, 158.25], [18750, 0.0316, 474.38], [30000, 0.0422, 829.88], [45000, 0.0458, 1462.88]]),
+    },
+    WI: {
+        figures: 'published',
+        source: 'Wisconsin Publication W-166, and Withholding Tax Update 2026-1 for no change in 2027',
+        annualTax: (pay, input) => {
+            const deduction = isJoint(input)
+                ? 9461 - 0.2 * above(pay, 25727)
+                : 6702 - 0.12 * above(pay, 17780);
+            return fromBrackets(above(pay, Math.max(0, deduction) + 400 * input.allowances), [[0, 0.0354], [12760, 0.0465, 451.7], [25520, 0.053, 1045.04], [280950, 0.0765, 14582.83]]);
+        },
+    },
+};
+/** Programs an employee pays toward, at the most an employer may take from pay. */
+const STATE_PROGRAMS = {
+    AK: [{ name: 'unemployment insurance', rate: 0.005, wageCap: 56900 }],
+    CA: [{ name: 'state disability', rate: 0.014 }],
+    CO: [{ name: 'family and medical leave', rate: 0.0043, wageCap: SOCIAL_SECURITY_BASE }],
+    CT: [{ name: 'paid leave', rate: 0.005, wageCap: SOCIAL_SECURITY_BASE }],
+    MA: [{ name: 'paid family and medical leave', rate: 0.0046, wageCap: SOCIAL_SECURITY_BASE }],
+    MD: [{ name: 'family and medical leave', rate: 0.0045, wageCap: SOCIAL_SECURITY_BASE }],
+    ME: [{ name: 'paid family and medical leave', rate: 0.005, wageCap: SOCIAL_SECURITY_BASE }],
+    MN: [{ name: 'paid leave', rate: 0.0044, wageCap: SOCIAL_SECURITY_BASE }],
+    NJ: [
+        { name: 'unemployment and workforce funds', rate: 0.00425, wageCap: 46400 },
+        { name: 'temporary disability', rate: 0.0024, wageCap: 177100 },
+        { name: 'family leave', rate: 0.0024, wageCap: 177100 },
+    ],
+    NY: [
+        { name: 'disability', rate: 0.005, weeklyMax: 0.6 },
+        // $451.81 a year at 0.452%.
+        { name: 'paid family leave', rate: 0.00452, wageCap: 99957 },
+    ],
+    OR: [
+        { name: 'paid leave', rate: 0.006, wageCap: SOCIAL_SECURITY_BASE },
+        { name: 'statewide transit tax', rate: 0.001 },
+    ],
+    PA: [{ name: 'unemployment compensation', rate: 0.0007 }],
+    RI: [{ name: 'temporary disability', rate: 0.012, wageCap: 100000 }],
+    VT: [{ name: 'child care contribution', rate: 0.0011 }],
+    WA: [
+        // Employees pay up to 70.7% of the 1.2% premium.
+        { name: 'paid family and medical leave', rate: 0.012 * 0.707, wageCap: SOCIAL_SECURITY_BASE },
+        { name: 'WA Cares', rate: 0.0058 },
+    ],
+};
+const PROGRAM_NOTES = {
+    DE: 'Delaware paid leave depends on the size of the company and is not included.',
+    HI: 'Hawaii temporary disability insurance is not included.',
+    NM: "New Mexico's $2.25 quarterly workers' compensation fee is not included.",
+    WA: "Washington workers' compensation goes by hours worked and is not included.",
+};
+const toCents = (amount) => Math.round((amount + Number.EPSILON) * 100) / 100;
+function calculateStateTaxes(stateCode, taxYear, input) {
+    const state = stateCode.trim().toUpperCase();
+    const noIncomeTax = NO_INCOME_TAX_STATES.includes(state);
+    const rule = STATE_RULES[state];
+    const byHand = BY_HAND_STATES[state];
+    if (!noIncomeTax && !rule && !byHand) {
+        return { stateTax: null, programs: null, notes: [`"${stateCode}" is not a state the app knows, so enter the state tax by hand.`] };
+    }
+    if (taxYear !== STATE_TAX_YEAR) {
+        const hasPrograms = !!STATE_PROGRAMS[state] || !!PROGRAM_NOTES[state];
+        if (noIncomeTax && !hasPrograms)
+            return { stateTax: 0, programs: [], notes: [] };
+        return {
+            stateTax: noIncomeTax ? 0 : null,
+            programs: null,
+            notes: [`State rates here cover ${STATE_TAX_YEAR} pay dates only, so enter ${state}'s ${taxYear} amounts by hand.`],
+        };
+    }
+    const notes = [];
+    let stateTax = 0;
+    if (byHand) {
+        stateTax = null;
+        notes.push(byHand);
+    }
+    else if (rule) {
+        const annual = rule.annualTax(input.taxablePay * input.periodsPerYear, input);
+        const perCheck = Math.max(0, annual / input.periodsPerYear);
+        stateTax = rule.roundToDollar ? Math.round(perCheck) : toCents(perCheck);
+        if (rule.figures === 'latest') {
+            notes.push(`${state} had not released its ${STATE_TAX_YEAR} tax tables when these were checked, so this uses its latest ones.`);
+        }
+        if (rule.note)
+            notes.push(rule.note);
+    }
+    const weeksInPeriod = 52 / input.periodsPerYear;
+    const programs = (STATE_PROGRAMS[state] ?? []).map(({ name, rate, wageCap, weeklyMax }) => {
+        const wages = wageCap === undefined
+            ? input.grossPay
+            : Math.min(input.grossPay, Math.max(0, wageCap - input.ytdGrossPay));
+        const amount = toCents(wages * rate);
+        return { name, amount: weeklyMax === undefined ? amount : Math.min(amount, toCents(weeklyMax * weeksInPeriod)) };
+    }).filter(({ amount }) => amount > 0);
+    if (programs.length > 0) {
+        notes.push(`State Programs covers ${programs.map(p => p.name).join(' and ')}. It is the most you may take from pay, so lower it if the company pays part.`);
+    }
+    if (PROGRAM_NOTES[state])
+        notes.push(PROGRAM_NOTES[state]);
+    return { stateTax, programs, notes };
+}
+
+// Calculate federal withholding using percentage method
+function calculateFederalWithholding(annualTaxableIncome, filingStatus, taxYear) {
+    const brackets = FEDERAL_TAX_YEARS[taxYear].brackets[filingStatus];
+    if (annualTaxableIncome <= 0)
+        return 0;
+    for (let i = brackets.length - 1; i >= 0; i--) {
+        const bracket = brackets[i];
+        if (annualTaxableIncome > bracket.min) {
+            const taxableInBracket = annualTaxableIncome - bracket.min;
+            return bracket.baseTax + (taxableInBracket * bracket.rate);
+        }
+    }
+    return 0;
+}
+// Calculate Social Security tax for a pay period
+function calculateSocialSecurity(periodGrossPay, ytdGrossPay, taxYear) {
+    const { socialSecurityWageBase } = FEDERAL_TAX_YEARS[taxYear];
+    // Check if already at or over the wage base
+    if (ytdGrossPay >= socialSecurityWageBase) {
+        return 0;
+    }
+    // Calculate how much of this period's pay is subject to SS tax
+    const remainingWageBase = socialSecurityWageBase - ytdGrossPay;
+    const taxableAmount = Math.min(periodGrossPay, remainingWageBase);
+    return taxableAmount * SOCIAL_SECURITY_RATE;
+}
+// Calculate Medicare tax for a pay period. The additional 0.9% starts only on the part
+// of pay that takes the calendar year past $200,000.
+function calculateMedicare(periodGrossPay, ytdGrossPay) {
+    const over = Math.max(0, ytdGrossPay + periodGrossPay - ADDITIONAL_MEDICARE_THRESHOLD);
+    return periodGrossPay * MEDICARE_RATE + Math.min(periodGrossPay, over) * ADDITIONAL_MEDICARE_RATE;
+}
+// Main tax calculation function
+function calculatePayrollTaxes(input) {
+    const { grossPay, payFrequency, filingStatus, federalAllowances, stateAllowances, ytdGrossPay, payDate, preTaxDeductions = 0, } = input;
+    const taxYear = getTaxYear(payDate);
+    const periodsPerYear = getPayPeriodsPerYear(payFrequency);
+    // Calculate taxable pay after pre-tax deductions
+    const taxableGrossPay = grossPay - preTaxDeductions;
+    // Annualize the gross pay
+    const annualizedGross = taxableGrossPay * periodsPerYear;
+    // Pub. 15-T, Worksheet 1A. An older W-4 (one with allowances) has only Single or Married
+    // tables and takes allowances in place of the line 1g amount.
+    const usesOldW4 = federalAllowances > 0;
+    const tableStatus = usesOldW4 && filingStatus === 'head_of_household' ? 'single' : filingStatus;
+    const standardDeduction = FEDERAL_TAX_YEARS[taxYear].standardDeduction[tableStatus];
+    const annualReduction = usesOldW4
+        ? standardDeduction - W4_2020_ADJUSTMENT[tableStatus] + federalAllowances * WITHHOLDING_ALLOWANCE
+        : standardDeduction;
+    // Calculate annual taxable income for federal purposes
+    const federalTaxableIncome = Math.max(0, annualizedGross - annualReduction);
+    // Calculate annual federal tax and convert to per-period amount
+    const annualFederalTax = calculateFederalWithholding(federalTaxableIncome, tableStatus, taxYear);
+    const federalTax = Math.max(0, annualFederalTax / periodsPerYear);
+    // Calculate FICA taxes (based on gross pay, not reduced by pre-tax deductions for most purposes)
+    const socialSecurity = calculateSocialSecurity(grossPay, ytdGrossPay, taxYear);
+    const medicare = calculateMedicare(grossPay, ytdGrossPay);
+    const state = calculateStateTaxes(input.state, taxYear, {
+        taxablePay: taxableGrossPay,
+        grossPay,
+        periodsPerYear,
+        filingStatus,
+        allowances: stateAllowances,
+        federalTax,
+        ficaTax: socialSecurity + medicare,
+        ytdGrossPay,
+    });
+    const statePrograms = state.programs && state.programs.reduce((sum, { amount }) => sum + amount, 0);
+    const totalTax = federalTax + (state.stateTax ?? 0) + (statePrograms ?? 0) + socialSecurity + medicare;
+    return {
+        federalTax: Math.round(federalTax * 100) / 100,
+        stateTax: state.stateTax,
+        statePrograms: statePrograms === null ? null : Math.round(statePrograms * 100) / 100,
+        socialSecurity: Math.round(socialSecurity * 100) / 100,
+        medicare: Math.round(medicare * 100) / 100,
+        totalTax: Math.round(totalTax * 100) / 100,
+        stateNotes: state.notes,
+        taxYear,
+        details: {
+            annualizedGross,
+            taxableIncome: federalTaxableIncome,
+            effectiveFederalRate: annualizedGross > 0 ? (annualFederalTax / annualizedGross) * 100 : 0,
+            effectiveStateRate: annualizedGross > 0 ? (((state.stateTax ?? 0) * periodsPerYear) / annualizedGross) * 100 : 0,
+        },
+    };
+}
+// Batch calculate taxes for multiple employees
+function calculateTaxesForEmployees(employees, payDate) {
+    return employees.map(emp => calculatePayrollTaxes({
+        grossPay: emp.grossPay,
+        payFrequency: emp.payFrequency,
+        filingStatus: emp.filingStatus,
+        state: emp.state,
+        federalAllowances: emp.federalAllowances || 0,
+        stateAllowances: emp.stateAllowances || 0,
+        ytdGrossPay: emp.ytdGrossPay || 0,
+        payDate,
+        preTaxDeductions: emp.preTaxDeductions || 0,
+    }));
+}
+// Get list of all supported states
+function getSupportedStates() {
+    const stateNames = {
+        'AL': 'Alabama', 'AK': 'Alaska', 'AZ': 'Arizona', 'AR': 'Arkansas',
+        'CA': 'California', 'CO': 'Colorado', 'CT': 'Connecticut', 'DE': 'Delaware',
+        'DC': 'District of Columbia', 'FL': 'Florida', 'GA': 'Georgia', 'HI': 'Hawaii',
+        'ID': 'Idaho', 'IL': 'Illinois', 'IN': 'Indiana', 'IA': 'Iowa',
+        'KS': 'Kansas', 'KY': 'Kentucky', 'LA': 'Louisiana', 'ME': 'Maine',
+        'MD': 'Maryland', 'MA': 'Massachusetts', 'MI': 'Michigan', 'MN': 'Minnesota',
+        'MS': 'Mississippi', 'MO': 'Missouri', 'MT': 'Montana', 'NE': 'Nebraska',
+        'NV': 'Nevada', 'NH': 'New Hampshire', 'NJ': 'New Jersey', 'NM': 'New Mexico',
+        'NY': 'New York', 'NC': 'North Carolina', 'ND': 'North Dakota', 'OH': 'Ohio',
+        'OK': 'Oklahoma', 'OR': 'Oregon', 'PA': 'Pennsylvania', 'RI': 'Rhode Island',
+        'SC': 'South Carolina', 'SD': 'South Dakota', 'TN': 'Tennessee', 'TX': 'Texas',
+        'UT': 'Utah', 'VT': 'Vermont', 'VA': 'Virginia', 'WA': 'Washington',
+        'WV': 'West Virginia', 'WI': 'Wisconsin', 'WY': 'Wyoming',
+    };
+    return Object.entries(stateNames).map(([code, name]) => ({
+        code,
+        name,
+        hasIncomeTax: !NO_INCOME_TAX_STATES.includes(code),
+    })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// The made-up crew on the public page. It runs through the same tax code as a real payroll.
+const SAMPLE_CREW = [
+    { name: 'Dana Reyes', hours: 80, rate: 22 },
+    { name: 'Marcus Webb', hours: 72, rate: 19.5 },
+    { name: 'Ines Okafor', hours: 64, rate: 18 },
+    { name: 'Theo Lindqvist', hours: 38.5, rate: 18 },
+];
+const SAMPLE_PERIOD = { start: 'Jan 4', end: 'Jan 17, 2027', payDate: '2027-01-22', payDateLabel: 'Jan 22, 2027' };
+const MAX_HOURS = 80;
+const cents = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+/** Keeps typed hours to a normal two-week period, without overtime. */
+function toHours(text) {
+    const hours = Number(text);
+    return Number.isFinite(hours) ? Math.min(MAX_HOURS, Math.max(0, hours)) : 0;
+}
+function sampleStub(worker, state) {
+    const gross = cents(worker.hours * worker.rate);
+    const result = calculatePayrollTaxes({
+        grossPay: gross,
+        payFrequency: 'bi-weekly',
+        filingStatus: 'single',
+        state,
+        federalAllowances: 0,
+        stateAllowances: 0,
+        ytdGrossPay: 0,
+        payDate: parsePayDate(SAMPLE_PERIOD.payDate),
+    });
+    const statePrograms = result.statePrograms ?? 0;
+    const taxes = cents(result.federalTax + (result.stateTax ?? 0) + statePrograms + result.socialSecurity + result.medicare);
+    return {
+        ...worker,
+        gross,
+        federal: result.federalTax,
+        state: result.stateTax,
+        statePrograms,
+        socialSecurity: result.socialSecurity,
+        medicare: result.medicare,
+        taxes,
+        net: cents(gross - taxes),
+    };
+}
+
+const states = getSupportedStates();
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const money = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const day = (n) => new Date(2027, 0, 4 + n).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const period = (run) => ({ from: day(run * 14), to: day(run * 14 + 13), pay: day(run * 14 + 18) });
+const toCents = (n) => Math.round(n * 100) / 100;
+const app = document.getElementById('app');
+
+let s = {
+  look: 'paper', screen: 'payday', state: 'TX', pick: 0,
+  hours: SAMPLE_CREW.map((w) => w.hours),
+  runs: [], // the hours of every payday already made
+};
+
+const stub = (i, hours) => sampleStub({ ...SAMPLE_CREW[i], hours }, s.state);
+const LINES = [
+  ['Gross pay', 'gross'], ['Federal tax', 'federal'], ['State tax', 'state'], ['State programs', 'statePrograms'],
+  ['Social Security', 'socialSecurity'], ['Medicare', 'medicare'], ['Take-home pay', 'net'],
+];
+const yearTo = (i, key, run) => toCents(s.runs.slice(0, run + 1).reduce((sum, hours) => sum + (stub(i, hours[i])[key] || 0), 0));
+const total = (key) => toCents(s.hours.reduce((sum, h, i) => sum + (stub(i, h)[key] || 0), 0));
+
+// Numbers roll to their new value instead of jumping
+const seen = {};
+function roll(el) {
+  const key = el.dataset.k, to = Number(el.dataset.n), from = seen[key] ?? to;
+  seen[key] = to;
+  el.textContent = money(to);
+  if (calm || from === to) return;
+  const start = performance.now();
+  const tick = (now) => {
+    const t = Math.min(1, (now - start) / 450);
+    if (el.isConnected && Number(el.dataset.n) === to) {
+      el.textContent = money(from + (to - from) * (1 - (1 - t) ** 3));
+      if (t < 1) requestAnimationFrame(tick);
+    }
+  };
+  requestAnimationFrame(tick);
+}
+const n = (key, value) => `<span data-k="${key}" data-n="${value}">${money(value)}</span>`;
+function set(key, value) {
+  for (const el of app.querySelectorAll(`[data-k="${key}"]`)) {
+    if (Number(el.dataset.n) === value) continue;
+    el.dataset.n = value; roll(el);
+    const row = el.closest('.stub tr'); if (row) { row.classList.remove('hit'); void row.offsetWidth; row.classList.add('hit'); }
+  }
+}
+
+const top = () => `<div class="top"><nav aria-label="App">
+  <button type="button" data-go="payday" ${s.screen === 'payday' ? 'aria-current="page"' : ''}>Payday</button>
+  <button type="button" data-go="stubs" ${s.screen === 'stubs' ? 'aria-current="page"' : ''}>Pay stubs</button>
+  </nav><span class="co">Sample Cleaning Co.</span></div>`;
+const stateBox = () => `<label class="st">State <select id="state">${states.map(({ code, name }) =>
+  `<option value="${code}" ${code === s.state ? 'selected' : ''}>${name}</option>`).join('')}</select></label>`;
+const who = (w, i) => `<button type="button" class="who" data-pick="${i}"><b>${w.name}</b><span>${s.runs.length
+  ? `${money(yearTo(i, 'gross', s.runs.length - 1))} so far this year` : `${money(w.rate)} an hour`}</span></button>`;
+
+// While hours change, the stub shows this payday added to the year so far
+function stubRows(i, hours, run) {
+  const now = stub(i, hours), made = run < s.runs.length;
+  return LINES.filter(([, key]) => key !== 'statePrograms' || now.statePrograms).map(([name, key]) => {
+    const year = toCents(yearTo(i, key, run - (made ? 0 : 1)) + (made ? 0 : now[key] || 0));
+    return `<tr class="${key === 'net' ? 'home' : ''}"><td>${name}</td>${now[key] === null
+      ? '<td colspan="2">You type this in</td>' : `<td>${n(key, now[key])}</td><td>${n('y-' + key, year)}</td>`}</tr>`;
+  }).join('');
+}
+const head = '<tr><th></th><th>This check</th><th>This year</th></tr>';
+const paperStub = (i, hours, run) => `<div class="slot"></div><div class="out printing"><div class="stub">
+  <header><div><b>${SAMPLE_CREW[i].name}</b><span>Sample Cleaning Co.<br>${period(run).from} to ${period(run).to}, paid ${period(run).pay}</span></div><span class="tag">Sample</span></header>
+  <table id="stub-rows">${head}${stubRows(i, hours, run)}</table></div></div>`;
+
+const views = {
+  paper: {
+    payday: () => { const p = period(s.runs.length); return `<div class="paper"><div class="side">${top()}
+      <h1>Payday is ${p.pay}</h1><div class="sub"><span>Hours for ${p.from} to ${p.to}</span>${stateBox()}</div>
+      <ul class="crew">${SAMPLE_CREW.map((w, i) => `<li class="${i === s.pick ? 'on' : ''}">${who(w, i)}
+        <div class="step"><button type="button" data-by="-1" data-i="${i}" aria-label="One hour less for ${w.name}">−</button>
+        <input id="h${i}" data-i="${i}" type="number" min="0" max="80" step="0.5" inputmode="decimal" value="${s.hours[i]}" aria-label="Hours for ${w.name}">
+        <button type="button" data-by="1" data-i="${i}" aria-label="One hour more for ${w.name}">+</button></div>
+        <div class="net">${n('net' + i, stub(i, s.hours[i]).net)}</div></li>`).join('')}</ul>
+      <div class="foot"><p><span>Crew takes home</span><b>${n('all', total('net'))}</b></p><button type="button" class="go" data-make>Make 4 stubs</button></div></div>
+      <div class="field">${paperStub(s.pick, s.hours[s.pick], s.runs.length)}</div></div>`; },
+    stubs: () => { const run = s.runs.length - 1; return `<div class="paper"><div class="side">${top()}
+      <h1>4 stubs, ready to hand out</h1><p class="lead">Start the next payday and each person’s yearly totals carry on from here.</p>
+      <div class="acts"><button type="button" class="go" data-next>Start the ${period(run + 1).pay} payday</button></div>
+      <div class="names">${SAMPLE_CREW.map((w, i) => `<button type="button" data-pick="${i}" aria-pressed="${i === s.pick}"><span>${w.name}</span><span>${money(stub(i, s.runs[run][i]).net)}</span></button>`).join('')}</div></div>
+      <div class="field">${paperStub(s.pick, s.runs[run][s.pick], run)}</div></div>`; },
+  },
+  bars: {
+    payday: () => { const p = period(s.runs.length); return `<div class="bars">${top()}
+      <div class="big"><div><h1>Your crew takes home on ${p.pay}</h1><div class="sum">${n('all', total('net'))}</div></div>${stateBox()}</div>
+      ${SAMPLE_CREW.map((w, i) => { const x = stub(i, s.hours[i]); return `<div class="lane">${who(w, i)}
+        <div class="track"><div class="fill" style="width:${s.hours[i] / 0.8}%"><i class="h" style="flex:${x.net} 1 0">${s.hours[i]} hours</i><i class="t" style="flex:${x.taxes} 1 0">Tax</i></div>
+        <span class="grip" style="left:${s.hours[i] / 0.8}%"></span>
+        <input id="d${i}" data-i="${i}" type="range" min="0" max="80" step="0.5" value="${s.hours[i]}" aria-label="Hours for ${w.name}"></div>
+        <div class="net">${n('net' + i, x.net)}</div></div>`; }).join('')}
+      <div class="end"><p>Drag a bar to set the hours for ${p.from} to ${p.to}. Tax moves with it, and you check it before any stub is made.</p>
+      <button type="button" class="go" data-make>Make 4 stubs</button></div></div>`; },
+    stubs: () => { const run = s.runs.length - 1, i = s.pick, x = stub(i, s.runs[run][i]), p = period(run);
+      const years = s.runs.map((_, r) => yearTo(i, 'gross', r)), high = Math.max(...years, 1);
+      return `<div class="bars">${top()}<div class="two">
+      <div class="names">${SAMPLE_CREW.map((w, j) => `<button type="button" data-pick="${j}" aria-pressed="${j === i}">${w.name}</button>`).join('')}</div>
+      <div class="rise"><div class="sheet"><div class="hd"><b>${SAMPLE_CREW[i].name}</b><span>Sample Cleaning Co., ${p.from} to ${p.to}, paid ${p.pay}</span></div>
+        <div class="sum">${n('net', x.net)}</div><span>take-home for ${x.hours} hours at ${money(x.rate)}</span>
+        <div class="split"><i style="flex:${x.net} 1 0;background:#ff8f5a">Take-home</i><i style="flex:${x.taxes} 1 0;background:#7fb8a6">Tax</i></div>
+        <div class="cols"><table>${head}${stubRows(i, s.runs[run][i], run)}</table>
+        <div><p style="margin-bottom:12px"><b>Earned this year</b></p><div class="yr">${years.slice(-4).map((v, r, a) => `<div class="${r === a.length - 1 ? 'now' : ''}"><b>${money(v).replace(/\.\d+$/, '')}</b><i style="height:${(v / high) * 72}%"></i>${period(run - a.length + 1 + r).pay}</div>`).join('')}</div></div></div>
+      </div></div></div>
+      <div class="end"><p>Start the next payday and each person’s yearly totals carry on from here.</p><button type="button" class="go" data-next>Start the ${period(run + 1).pay} payday</button></div></div>`; },
+  },
+};
+
+function draw() {
+  document.body.dataset.look = s.look;
+  for (const b of document.querySelectorAll('[data-look]')) if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', b.dataset.look === s.look);
+  if (s.screen === 'stubs' && !s.runs.length) s.runs.push([...s.hours]);
+  app.innerHTML = views[s.look][s.screen]();
+  app.querySelectorAll('[data-k]').forEach(roll);
+}
+
+// Only the numbers move while someone is typing or dragging
+function hoursTo(i, value, field) {
+  s.hours[i] = toHours(String(value));
+  const moved = s.pick !== i; s.pick = i;
+  const x = stub(i, s.hours[i]);
+  set('net' + i, x.net); set('all', total('net'));
+  if (s.look === 'bars') {
+    const lane = app.querySelectorAll('.lane')[i];
+    lane.querySelector('.fill').style.width = lane.querySelector('.grip').style.left = `${s.hours[i] / 0.8}%`;
+    lane.querySelector('.h').style.flexGrow = x.net; lane.querySelector('.t').style.flexGrow = x.taxes;
+    lane.querySelector('.h').textContent = `${s.hours[i]} hours`;
+    return;
+  }
+  if (field !== document.activeElement) app.querySelector(`#h${i}`).value = s.hours[i];
+  if (moved) return choose();
+  for (const [, key] of LINES) if (x[key] !== null) {
+    set(key, x[key]); set('y-' + key, toCents(yearTo(i, key, s.runs.length - 1) + x[key]));
+  }
+}
+function choose() {
+  if (s.look === 'paper' && s.screen === 'payday') {
+    app.querySelectorAll('.crew li').forEach((li, i) => li.classList.toggle('on', i === s.pick));
+    app.querySelector('.field').innerHTML = paperStub(s.pick, s.hours[s.pick], s.runs.length);
+    app.querySelectorAll('.field [data-k]').forEach((el) => { seen[el.dataset.k] = Number(el.dataset.n); });
+  } else draw();
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.look) s.look = b.dataset.look;
+  else if (b.dataset.go) s.screen = b.dataset.go;
+  else if (b.dataset.by) return hoursTo(+b.dataset.i, s.hours[b.dataset.i] + +b.dataset.by);
+  else if (b.dataset.pick) { s.pick = +b.dataset.pick; return choose(); }
+  else if ('make' in b.dataset) { s.runs.push([...s.hours]); s.screen = 'stubs'; scrollTo({ top: 0 }); }
+  else if ('next' in b.dataset) { s.screen = 'payday'; scrollTo({ top: 0 }); }
+  draw();
+});
+app.addEventListener('input', (e) => { if (e.target.dataset.i) hoursTo(+e.target.dataset.i, e.target.value, e.target); });
+app.addEventListener('change', (e) => {
+  if (e.target.id === 'state') { s.state = e.target.value; draw(); }
+  else if (e.target.id.startsWith('h')) e.target.value = s.hours[e.target.dataset.i];
+});
+
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => s);
+const start = (saved) => { if (saved?.look) s = { ...s, ...saved }; draw(); };
+hot?.ready ? hot.ready(start) : start(hot?.data);
+
+})();
+</script>
+</body></html>
