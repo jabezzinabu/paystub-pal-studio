@@ -278,6 +278,7 @@ export default function ImportPaystubs() {
               <CardDescription>
                 Upload a PDF containing payroll data from systems like ADP, Paychex, or Gusto. 
                 The AI will extract employee information, current period amounts, and YTD totals automatically.
+                New companies get 3 free PDF reads. Spreadsheet uploads have no limit.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -289,7 +290,7 @@ export default function ImportPaystubs() {
               >
                 <Upload className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
                 <p className="text-lg font-medium mb-2">Drop your PDF here or click to browse</p>
-                <p className="text-sm text-muted-foreground">Supports multi-page PDFs with multiple employees</p>
+                <p className="text-sm text-muted-foreground">Supports multi-page PDFs with multiple employees, up to 10 MB</p>
                 <input
                   id="pdf-input"
                   type="file"
