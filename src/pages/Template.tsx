@@ -16,29 +16,41 @@ const TEMPLATE_COLUMNS = [
   { field: 'state', label: 'State', required: false, example: 'NY' },
   { field: 'zip_code', label: 'ZIP Code', required: false, example: '10001' },
   { field: 'department', label: 'Department', required: false, example: 'Engineering' },
-  { field: 'pay_period_start', label: 'Pay Period Start', required: true, example: '2024-01-01' },
-  { field: 'pay_period_end', label: 'Pay Period End', required: true, example: '2024-01-15' },
-  { field: 'pay_date', label: 'Pay Date', required: true, example: '2024-01-20' },
+  { field: 'filing_status', label: 'Filing Status', required: false, example: 'Single' },
+  { field: 'state_allowances', label: 'State Allowances', required: false, example: '0' },
+  { field: 'pay_frequency', label: 'Pay Frequency', required: false, example: 'Bi-weekly' },
+  { field: 'pay_period_start', label: 'Pay Period Start', required: true, example: '2027-01-04' },
+  { field: 'pay_period_end', label: 'Pay Period End', required: true, example: '2027-01-17' },
+  { field: 'pay_date', label: 'Pay Date', required: true, example: '2027-01-22' },
   { field: 'regular_hours', label: 'Regular Hours', required: true, example: '80' },
   { field: 'regular_rate', label: 'Hourly Rate', required: true, example: '25.00' },
   { field: 'overtime_hours', label: 'Overtime Hours', required: false, example: '10' },
   { field: 'overtime_rate', label: 'Overtime Rate', required: false, example: '37.50' },
   { field: 'bonus', label: 'Bonus', required: false, example: '500.00' },
   { field: 'commission', label: 'Commission', required: false, example: '0' },
-  { field: 'federal_tax', label: 'Federal Tax', required: true, example: '350.00' },
-  { field: 'state_tax', label: 'State Tax', required: true, example: '150.00' },
-  { field: 'social_security', label: 'Social Security', required: true, example: '124.00' },
-  { field: 'medicare', label: 'Medicare', required: true, example: '29.00' },
+  { field: 'federal_tax', label: 'Federal Tax', required: false, example: '' },
+  { field: 'state_tax', label: 'State Tax', required: false, example: '' },
+  { field: 'state_programs', label: 'State Programs', required: false, example: '' },
+  { field: 'social_security', label: 'Social Security', required: false, example: '' },
+  { field: 'medicare', label: 'Medicare', required: false, example: '' },
   { field: 'health_insurance', label: 'Health Insurance', required: false, example: '150.00' },
   { field: 'dental_insurance', label: 'Dental Insurance', required: false, example: '25.00' },
   { field: 'vision_insurance', label: 'Vision Insurance', required: false, example: '10.00' },
   { field: 'retirement_401k', label: '401(k)', required: false, example: '200.00' },
   { field: 'other_deductions', label: 'Other Deductions', required: false, example: '0' },
-  { field: 'ytd_gross_pay', label: 'YTD Gross Pay', required: false, example: '12000.00' },
-  { field: 'ytd_federal_tax', label: 'YTD Federal Tax', required: false, example: '1400.00' },
-  { field: 'ytd_state_tax', label: 'YTD State Tax', required: false, example: '600.00' },
-  { field: 'ytd_social_security', label: 'YTD Social Security', required: false, example: '496.00' },
-  { field: 'ytd_medicare', label: 'YTD Medicare', required: false, example: '116.00' },
+  { field: 'ytd_gross_pay', label: 'YTD Gross Pay', required: false, example: '' },
+  { field: 'ytd_federal_tax', label: 'YTD Federal Tax', required: false, example: '' },
+  { field: 'ytd_state_tax', label: 'YTD State Tax', required: false, example: '' },
+  { field: 'ytd_social_security', label: 'YTD Social Security', required: false, example: '' },
+  { field: 'ytd_medicare', label: 'YTD Medicare', required: false, example: '' },
+];
+
+const TAX_TIPS = [
+  'Leave Federal Tax, State Tax, State Programs, Social Security and Medicare blank and the app works them out. An amount you type always stays, so enter 0 if there is none.',
+  'State tax follows the State column. If someone works in a different state from where they live, type in their state tax.',
+  'State tax is worked out for 2027 pay dates only. Type it in for Connecticut, Hawaii and Maryland.',
+  'State Programs is what the state takes for disability or paid leave. It is added to Other Deductions on the stub.',
+  'YTD columns can stay blank if earlier checks this year were made here. Otherwise enter the totals including this check.',
 ];
 
 export default function Template() {
@@ -61,7 +73,7 @@ export default function Template() {
       
       // Add instructions sheet
       const instructionsWs = XLSX.utils.aoa_to_sheet([
-        ['PayStub Pro - Template Instructions'],
+        ['Paystub Buddy - Template Instructions'],
         [''],
         ['Required Fields:'],
         ...TEMPLATE_COLUMNS.filter(c => c.required).map(c => [`• ${c.label}`]),
@@ -70,7 +82,8 @@ export default function Template() {
         ...TEMPLATE_COLUMNS.filter(c => !c.required).map(c => [`• ${c.label}`]),
         [''],
         ['Notes:'],
-        ['• Date format: YYYY-MM-DD (e.g., 2024-01-15)'],
+        ['• Date format: YYYY-MM-DD (e.g., 2027-01-15)'],
+        ...TAX_TIPS.map(tip => [`• ${tip}`]),
         ['• All monetary values should be in dollars (e.g., 1500.00)'],
         ['• Leave optional fields blank if not applicable'],
         ['• Each row represents one employee\'s paystub for the pay period'],
@@ -167,7 +180,7 @@ export default function Template() {
                     </TableCell>
                     <TableCell className="font-medium">{col.label}</TableCell>
                     <TableCell className="text-muted-foreground font-mono text-sm">
-                      {col.example}
+                      {col.example || <span className="font-sans">Can be left blank</span>}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -184,7 +197,7 @@ export default function Template() {
             <div className="flex gap-3">
               <CheckCircle className="h-5 w-5 text-success shrink-0 mt-0.5" />
               <p className="text-muted-foreground">
-                <strong className="text-foreground">Date format:</strong> Use YYYY-MM-DD format (e.g., 2024-01-15)
+                <strong className="text-foreground">Date format:</strong> Use YYYY-MM-DD format (e.g., 2027-01-15)
               </p>
             </div>
             <div className="flex gap-3">
@@ -202,9 +215,15 @@ export default function Template() {
             <div className="flex gap-3">
               <CheckCircle className="h-5 w-5 text-success shrink-0 mt-0.5" />
               <p className="text-muted-foreground">
-                <strong className="text-foreground">Optional fields:</strong> Leave blank if not applicable - the system will default to 0
+                <strong className="text-foreground">Other optional fields:</strong> Leave blank if not applicable
               </p>
             </div>
+            {TAX_TIPS.map(tip => (
+              <div key={tip} className="flex gap-3">
+                <CheckCircle className="h-5 w-5 text-success shrink-0 mt-0.5" />
+                <p className="text-muted-foreground">{tip}</p>
+              </div>
+            ))}
           </CardContent>
         </Card>
       </div>
