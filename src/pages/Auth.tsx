@@ -21,7 +21,7 @@ export default function Auth() {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string; fullName?: string }>({});
   
-  const { signIn, signUp, signInWithGoogle, user, loading: authLoading } = useAuth();
+  const { signIn, signUp, signInWithGoogle, sendPasswordReset, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isNew = searchParams.has('new');
@@ -77,6 +77,20 @@ export default function Auth() {
           : error.message,
       });
     }
+  };
+
+  const handleForgot = async () => {
+    if (!emailSchema.safeParse(email).success) {
+      setErrors({ email: 'Enter your email first, then tap Forgot password' });
+      return;
+    }
+    setErrors({});
+    setLoading(true);
+    const { error } = await sendPasswordReset(email);
+    setLoading(false);
+    toast(error
+      ? { variant: 'destructive', title: 'Could not send the email', description: 'Please try again in a minute.' }
+      : { title: 'Check your email', description: 'If that address has an account, a link to choose a new password is on its way.' });
   };
 
   const handleGoogle = async () => {
@@ -206,6 +220,9 @@ export default function Auth() {
                     {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Sign In
                   </Button>
+                  <Button type="button" variant="link" className="w-full" onClick={handleForgot} disabled={loading}>
+                    Forgot password?
+                  </Button>
                 </form>
               </TabsContent>
 
@@ -216,7 +233,7 @@ export default function Auth() {
                     <Input
                       id="signup-name"
                       type="text"
-                      placeholder="John Doe"
+                      placeholder="Your name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       className={errors.fullName ? 'border-destructive' : ''}

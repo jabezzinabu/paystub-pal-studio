@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
@@ -20,6 +21,7 @@ const US_STATES = [
 
 export default function Onboarding() {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isEmployer, setIsEmployer] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     address_line1: '',
@@ -129,7 +131,7 @@ export default function Onboarding() {
           </div>
           <h1 className="text-3xl font-bold text-foreground">Set Up Your Company</h1>
           <p className="text-muted-foreground mt-2">
-            Enter your company details to get started with paystub generation
+            These details go on every stub you make. You can change them later in Settings.
           </p>
         </div>
 
@@ -137,7 +139,7 @@ export default function Onboarding() {
           <CardHeader>
             <CardTitle>Company Information</CardTitle>
             <CardDescription>
-              This information will appear on all generated paystubs
+              Only the name is needed to start
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -183,8 +185,8 @@ export default function Onboarding() {
                 />
               </div>
 
-              <div className="grid grid-cols-6 gap-4">
-                <div className="col-span-3 space-y-2">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-6">
+                <div className="col-span-2 space-y-2 sm:col-span-3">
                   <Label htmlFor="city">City</Label>
                   <Input
                     id="city"
@@ -193,7 +195,7 @@ export default function Onboarding() {
                     onChange={(e) => updateField('city', e.target.value)}
                   />
                 </div>
-                <div className="col-span-1 space-y-2">
+                <div className="space-y-2 sm:col-span-1">
                   <Label htmlFor="state">State</Label>
                   <Select
                     value={formData.state}
@@ -209,7 +211,7 @@ export default function Onboarding() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="col-span-2 space-y-2">
+                <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="zip_code">ZIP Code</Label>
                   <Input
                     id="zip_code"
@@ -220,17 +222,29 @@ export default function Onboarding() {
                 </div>
               </div>
 
+              <div className="flex items-start gap-3 rounded-md bg-muted p-3">
+                <Checkbox
+                  id="is-employer"
+                  className="mt-0.5"
+                  checked={isEmployer}
+                  onCheckedChange={(checked) => setIsEmployer(checked === true)}
+                />
+                <Label htmlFor="is-employer" className="font-normal leading-snug">
+                  I’m an employer, and I’ll only make stubs for wages my company really pays.
+                </Label>
+              </div>
+
               <Button 
                 type="submit" 
                 className="w-full mt-6" 
-                disabled={isSubmitting}
+                disabled={isSubmitting || !isEmployer}
               >
                 {isSubmitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <ArrowRight className="mr-2 h-4 w-4" />
                 )}
-                Continue to Dashboard
+                Continue
               </Button>
             </form>
           </CardContent>

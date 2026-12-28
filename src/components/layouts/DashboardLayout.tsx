@@ -49,7 +49,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     <SidebarProvider>
       <div className="min-h-screen flex w-full">
         <AppSidebar />
-        <SidebarInset className="flex-1">
+        <SidebarInset className="flex-1 min-w-0">
           <header className="h-14 border-b bg-background flex items-center justify-between px-4 sticky top-0 z-10">
             <SidebarTrigger className="-ml-1" />
             <Button variant="ghost" size="sm" onClick={() => signOut()}>
@@ -57,9 +57,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               Sign Out
             </Button>
           </header>
-          <main className="flex-1">
+          <div className="flex-1 min-w-0 px-4 py-6 md:px-8 md:py-8">
             {children}
-          </main>
+          </div>
         </SidebarInset>
       </div>
     </SidebarProvider>

@@ -16,21 +16,23 @@ import {
 } from "@/components/ui/sidebar";
 
 const navItems = [
-  { title: "Dashboard", url: "/dashboard", icon: Home },
+  { title: "Home", url: "/dashboard", icon: Home },
+  { title: "Make pay stubs", url: "/generate", icon: FileText },
+  { title: "Past stubs", url: "/history", icon: Clock },
   { title: "Employees", url: "/employees", icon: Users },
-  { title: "Generate Paystubs", url: "/generate", icon: FileText },
-  { title: "Import Data", url: "/import", icon: Upload },
-  { title: "History", url: "/history", icon: Clock },
 ];
 
 const secondaryItems = [
-  { title: "Template", url: "/template", icon: FileSpreadsheet },
+  { title: "Payroll spreadsheet", url: "/template", icon: FileSpreadsheet },
+  { title: "Import a PDF", url: "/import", icon: Upload },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 
 export function AppSidebar() {
-  const { state } = useSidebar();
-  const collapsed = state === "collapsed";
+  const { state, isMobile, setOpenMobile } = useSidebar();
+  // On a phone the menu covers the page, so it closes once something is picked
+  const closeOnPhone = () => isMobile && setOpenMobile(false);
+  const collapsed = state === "collapsed" && !isMobile;
   const { data: company } = useCompany();
 
   return (
@@ -53,14 +55,15 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Main</SidebarGroupLabel>
+          <SidebarGroupLabel>Payday</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild tooltip={item.title}>
                     <NavLink 
-                      to={item.url} 
+                      to={item.url}
+                      onClick={closeOnPhone}
                       className="flex items-center gap-3 px-3 py-2 rounded-md text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
                       activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
                     >
@@ -75,14 +78,15 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Tools</SidebarGroupLabel>
+          <SidebarGroupLabel>More</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {secondaryItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild tooltip={item.title}>
                     <NavLink 
-                      to={item.url} 
+                      to={item.url}
+                      onClick={closeOnPhone}
                       className="flex items-center gap-3 px-3 py-2 rounded-md text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
                       activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
                     >
@@ -99,7 +103,7 @@ export function AppSidebar() {
 
       <SidebarFooter className="border-t border-sidebar-border">
         <div className="px-3 py-2 text-xs text-sidebar-foreground/50">
-          {!collapsed && "© 2026 Paystub Buddy"}
+          {!collapsed && `© ${new Date().getFullYear()} Paystub Buddy`}
         </div>
       </SidebarFooter>
     </Sidebar>

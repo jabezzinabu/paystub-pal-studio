@@ -225,7 +225,7 @@ export default function Settings() {
                   Company Logo
                 </CardTitle>
                 <CardDescription>
-                  Upload your company logo to appear on paystubs
+                  Your logo is saved here, but it isn’t printed on stubs yet
                 </CardDescription>
               </CardHeader>
               <CardContent>

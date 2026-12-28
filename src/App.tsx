@@ -16,6 +16,7 @@ import Settings from "./pages/Settings";
 import ImportPaystubs from "./pages/ImportPaystubs";
 import EmployeeDetail from "./pages/EmployeeDetail";
 import Privacy from "./pages/Privacy";
+import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -39,6 +40,7 @@ const App = () => (
             <Route path="/history" element={<History />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/import" element={<ImportPaystubs />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
