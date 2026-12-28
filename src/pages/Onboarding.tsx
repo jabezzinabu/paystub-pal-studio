@@ -6,6 +6,8 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { StubSide } from '@/components/StubSide';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCompany } from '@/hooks/useCompany';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
@@ -35,12 +37,19 @@ export default function Onboarding() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, loading: authLoading } = useAuth();
+  const { data: company } = useCompany();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!authLoading && !user) {
       navigate('/auth', { replace: true });
     }
   }, [authLoading, user, navigate]);
+
+  // Once there's a company there's nothing left to set up. This also moves on after the form saves.
+  useEffect(() => {
+    if (company) navigate('/dashboard', { replace: true });
+  }, [company, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,12 +101,8 @@ export default function Onboarding() {
       // Earlier versions kept the key in the browser.
       localStorage.removeItem('internal-setup-key');
 
-      toast({
-        title: 'Company created!',
-        description: 'Your company has been set up successfully.',
-      });
-
-      navigate('/dashboard');
+      // The app still remembers "no company" from before, and would send them straight back here
+      await queryClient.invalidateQueries({ queryKey: ['company'] });
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       toast({
