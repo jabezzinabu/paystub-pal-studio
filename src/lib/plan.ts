@@ -5,4 +5,4 @@ export const MONTHLY_PRICE = 19;
 export const EMPLOYEE_LIMIT = 25;
 
 /** Where customer questions go. The public pages leave the contact out while this is empty. */
-export const SUPPORT_EMAIL: string = '';
+export const SUPPORT_EMAIL: string = 'paystubbuddy@gmail.com';
