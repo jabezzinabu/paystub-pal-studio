@@ -1,18 +1,23 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '@/lib/auth';
+import { useBilling } from '@/hooks/useBilling';
 import { useCompany, useUpdateCompany } from '@/hooks/useCompany';
+import { readBilling } from '@/lib/billing';
 import { supabase } from '@/integrations/supabase/client';
 import { DashboardLayout, PageTitle } from '@/components/layouts/DashboardLayout';
+import { PlanSettings } from '@/components/PlanSettings';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 import { Building2, Upload, Loader2 } from 'lucide-react';
 
 const companySchema = z.object({
@@ -30,9 +35,15 @@ type CompanyFormData = z.infer<typeof companySchema>;
 export default function Settings() {
   const { user, loading: authLoading } = useAuth();
   const { data: company, isLoading: companyLoading } = useCompany();
+  const { data: billing } = useBilling();
   const updateCompany = useUpdateCompany();
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useSearchParams();
+  const backFromStripe = search.get('plan');
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [tab, setTab] = useState('company');
+  const showPlan = !!billing?.is_on && !billing.never_pays;
   const [isUploading, setIsUploading] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
 
@@ -69,6 +80,20 @@ export default function Settings() {
       }
     }
   }, [company, form]);
+
+  // Stripe sends people back here, so ask it where the plan stands now
+  useEffect(() => {
+    if (!user || !backFromStripe) return;
+    setSearch({ tab: 'plan' }, { replace: true });
+    readBilling(true).then((now) => {
+      queryClient.setQueryData(['billing', user.id], now);
+      if (backFromStripe !== 'started') return;
+      if (!now?.has_plan) throw new Error('Not there yet');
+      toast({ title: 'Your plan is on' });
+    }).catch(() => {
+      toast({ title: 'Your plan is still being checked', description: 'Reload this page in a minute. You don’t need to pay again.' });
+    });
+  }, [user, backFromStripe, setSearch, queryClient, toast]);
 
   const loadLogoUrl = async (path: string) => {
     if (path.startsWith('http')) {
@@ -141,10 +166,15 @@ export default function Settings() {
       <div className="max-w-3xl">
         <PageTitle title="Settings">Your company details go on every stub.</PageTitle>
 
-        <Tabs defaultValue="company" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2">
+        <Tabs
+          value={showPlan && search.get('tab') === 'plan' ? 'plan' : tab}
+          onValueChange={(next) => { setTab(next); setSearch(next === 'plan' ? { tab: next } : {}, { replace: true }); }}
+          className="space-y-6"
+        >
+          <TabsList className={cn('grid w-full', showPlan ? 'grid-cols-3' : 'grid-cols-2')}>
             <TabsTrigger value="company">Company</TabsTrigger>
             <TabsTrigger value="branding">Logo</TabsTrigger>
+            {showPlan && <TabsTrigger value="plan">Plan</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="company">
@@ -207,6 +237,8 @@ export default function Settings() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {showPlan && <TabsContent value="plan"><PlanSettings billing={billing} /></TabsContent>}
 
           <TabsContent value="branding">
             <Card>

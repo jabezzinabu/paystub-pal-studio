@@ -526,6 +526,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      billing_status: { Args: never; Returns: Json }
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
       has_role: {
         Args: {

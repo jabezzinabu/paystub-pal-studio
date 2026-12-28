@@ -3,6 +3,7 @@ import { useEmployees, useSaveEmployees } from './useEmployees';
 import { fetchYtdHistory, useCreatePaystubs, usePaystubs } from './usePaystubs';
 import { useGeneratePdf } from './useGeneratePdf';
 import { findPerson, type SheetRow, type ValidationError } from '@/lib/payrollSheet';
+import { requirePlan } from '@/lib/billing';
 import { stubFigures } from '@/lib/payday';
 import { anyNeedTaxes, workOutTaxes, type TaxNote } from '@/lib/sheetTaxes';
 
@@ -74,6 +75,7 @@ export function useMakeStubs() {
    */
   const makeStubs = async (rows: SheetRow[], onProgress: (percent: number) => void, knownIds?: string[]) => {
     if (!company) throw new Error('Your company did not load. Reload the page and try again.');
+    await requirePlan(rows.map((row) => row.pay_date));
     onProgress(20);
     const employeeIds = knownIds ?? await savePeople(rows);
     onProgress(40);

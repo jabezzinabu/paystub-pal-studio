@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { TablesUpdate } from '@/integrations/supabase/types';
 import { useCompany } from './useCompany';
 import { calculatePayrollTaxes, type TaxCalculationResult } from '@/lib/taxCalculator';
+import { requirePlan } from '@/lib/billing';
 import { ytdBefore, type ExtractedEmployee } from './useImportPaystubs';
 import { parsePayDate, type PayFrequency, type FilingStatus } from '@/lib/taxTables';
 
@@ -35,6 +36,7 @@ export function useGenerateFromImport() {
   return useMutation({
     mutationFn: async (data: PaystubGenerationData): Promise<GenerationResult> => {
       if (!company) throw new Error('No company found');
+      await requirePlan([data.payDate]);
 
       const results: GenerationResult = {
         paystubs: [],
