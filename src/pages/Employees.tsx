@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCompany } from '@/hooks/useCompany';
-import { useBulkDeleteEmployees, useEmployees, useUpdateEmployee } from '@/hooks/useEmployees';
+import { useDeletePeople, useEmployees, useUpdateEmployee } from '@/hooks/useEmployees';
 import { useYtdTotals } from '@/hooks/useYtdTotals';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -21,7 +21,7 @@ export default function Employees() {
   const { data: company } = useCompany();
   const { data: employees, isLoading } = useEmployees();
   const { totals } = useYtdTotals();
-  const removePeople = useBulkDeleteEmployees();
+  const removePeople = useDeletePeople();
   const updateEmployee = useUpdateEmployee();
   const { toast } = useToast();
   const [adding, setAdding] = useState(false);

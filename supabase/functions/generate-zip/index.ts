@@ -169,40 +169,12 @@ serve(async (req) => {
       });
     }
 
-    // Generate ZIP file
+    // Sent straight back and never stored: a saved copy would outlive the people in it.
     const zipContent = await zip.generateAsync({ type: 'uint8array' });
-    
-    // Upload ZIP to storage
-    const zipFileName = `${profile.company_id}/paystubs_${new Date().toISOString().split('T')[0]}_${crypto.randomUUID().slice(0, 8)}.zip`;
-    
-    const { error: uploadError } = await supabase.storage
-      .from('paystubs')
-      .upload(zipFileName, zipContent, {
-        contentType: 'application/zip',
-        upsert: true,
-      });
-
-    if (uploadError) {
-      console.error('Error uploading ZIP');
-      return new Response(JSON.stringify({ error: 'Failed to upload ZIP file' }), {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    // Get signed URL for download
-    const { data: signedUrlData } = await supabase.storage
-      .from('paystubs')
-      .createSignedUrl(zipFileName, 60 * 60); // 1 hour
-
     console.log(`ZIP created with ${filesAdded} files`);
 
-    return new Response(JSON.stringify({ 
-      success: true, 
-      download_url: signedUrlData?.signedUrl,
-      files_count: filesAdded 
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    return new Response(zipContent, {
+      headers: { ...corsHeaders, 'Content-Type': 'application/octet-stream' },
     });
   } catch (error: unknown) {
     console.error('Error in generate-zip:', error instanceof Error ? error.name : 'unknown');
