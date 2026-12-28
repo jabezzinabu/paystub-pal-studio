@@ -4,7 +4,6 @@ import {
   FEDERAL_TAX_YEARS,
   MEDICARE_RATE,
   SOCIAL_SECURITY_RATE,
-  STATE_TAXES,
   W4_2020_ADJUSTMENT,
   WITHHOLDING_ALLOWANCE,
   getPayPeriodsPerYear,
@@ -12,6 +11,7 @@ import {
   type FilingStatus,
   type PayFrequency,
 } from './taxTables';
+import { NO_INCOME_TAX_STATES, calculateStateTaxes } from './stateTaxes';
 
 export interface TaxCalculationInput {
   grossPay: number;
@@ -29,10 +29,16 @@ export interface TaxCalculationInput {
 
 export interface TaxCalculationResult {
   federalTax: number;
-  stateTax: number;
+  /** null when the app can't work it out and it has to be typed in. */
+  stateTax: number | null;
+  /** State disability, paid leave and similar. null when they have to be typed in. */
+  statePrograms: number | null;
   socialSecurity: number;
   medicare: number;
+  /** Leaves out anything that has to be typed in. */
   totalTax: number;
+  /** What the person running payroll should know about the state amounts. */
+  stateNotes: string[];
   taxYear: number;
   details: {
     annualizedGross: number;
@@ -57,45 +63,6 @@ function calculateFederalWithholding(
     if (annualTaxableIncome > bracket.min) {
       const taxableInBracket = annualTaxableIncome - bracket.min;
       return bracket.baseTax + (taxableInBracket * bracket.rate);
-    }
-  }
-  
-  return 0;
-}
-
-// Calculate state withholding
-function calculateStateWithholding(
-  annualTaxableIncome: number,
-  state: string,
-  filingStatus: FilingStatus
-): number {
-  const stateConfig = STATE_TAXES[state.toUpperCase()];
-  
-  if (!stateConfig || stateConfig.type === 'none') {
-    return 0;
-  }
-  
-  // Apply state standard deduction if applicable
-  let taxableIncome = annualTaxableIncome;
-  if ('standardDeduction' in stateConfig && stateConfig.standardDeduction) {
-    taxableIncome = Math.max(0, taxableIncome - stateConfig.standardDeduction);
-  }
-  
-  if (stateConfig.type === 'flat') {
-    return taxableIncome * stateConfig.rate;
-  }
-  
-  if (stateConfig.type === 'graduated') {
-    const brackets = stateConfig.brackets;
-    
-    if (taxableIncome <= 0) return 0;
-    
-    for (let i = brackets.length - 1; i >= 0; i--) {
-      const bracket = brackets[i];
-      if (taxableIncome > bracket.min) {
-        const taxableInBracket = taxableIncome - bracket.min;
-        return bracket.baseTax + (taxableInBracket * bracket.rate);
-      }
     }
   }
   
@@ -135,7 +102,6 @@ export function calculatePayrollTaxes(input: TaxCalculationInput): TaxCalculatio
     grossPay,
     payFrequency,
     filingStatus,
-    state,
     federalAllowances,
     stateAllowances,
     ytdGrossPay,
@@ -169,31 +135,38 @@ export function calculatePayrollTaxes(input: TaxCalculationInput): TaxCalculatio
   const annualFederalTax = calculateFederalWithholding(federalTaxableIncome, tableStatus, taxYear);
   const federalTax = Math.max(0, annualFederalTax / periodsPerYear);
   
-  // Calculate state tax
-  // State allowances reduce taxable income by approximately $1,000 each (varies by state)
-  const stateAllowanceDeduction = stateAllowances * 1000;
-  const stateTaxableIncome = Math.max(0, annualizedGross - stateAllowanceDeduction);
-  const annualStateTax = calculateStateWithholding(stateTaxableIncome, state, filingStatus);
-  const stateTax = Math.max(0, annualStateTax / periodsPerYear);
-  
   // Calculate FICA taxes (based on gross pay, not reduced by pre-tax deductions for most purposes)
   const socialSecurity = calculateSocialSecurity(grossPay, ytdGrossPay, taxYear);
   const medicare = calculateMedicare(grossPay, ytdGrossPay);
   
-  const totalTax = federalTax + stateTax + socialSecurity + medicare;
+  const state = calculateStateTaxes(input.state, taxYear, {
+    taxablePay: taxableGrossPay,
+    grossPay,
+    periodsPerYear,
+    filingStatus,
+    allowances: stateAllowances,
+    federalTax,
+    ficaTax: socialSecurity + medicare,
+    ytdGrossPay,
+  });
+  const statePrograms = state.programs && state.programs.reduce((sum, { amount }) => sum + amount, 0);
+
+  const totalTax = federalTax + (state.stateTax ?? 0) + (statePrograms ?? 0) + socialSecurity + medicare;
   
   return {
     federalTax: Math.round(federalTax * 100) / 100,
-    stateTax: Math.round(stateTax * 100) / 100,
+    stateTax: state.stateTax,
+    statePrograms: statePrograms === null ? null : Math.round(statePrograms * 100) / 100,
     socialSecurity: Math.round(socialSecurity * 100) / 100,
     medicare: Math.round(medicare * 100) / 100,
     totalTax: Math.round(totalTax * 100) / 100,
+    stateNotes: state.notes,
     taxYear,
     details: {
       annualizedGross,
       taxableIncome: federalTaxableIncome,
       effectiveFederalRate: annualizedGross > 0 ? (annualFederalTax / annualizedGross) * 100 : 0,
-      effectiveStateRate: annualizedGross > 0 ? (annualStateTax / annualizedGross) * 100 : 0,
+      effectiveStateRate: annualizedGross > 0 ? (((state.stateTax ?? 0) * periodsPerYear) / annualizedGross) * 100 : 0,
     },
   };
 }
@@ -243,12 +216,9 @@ export function getSupportedStates(): Array<{ code: string; name: string; hasInc
     'WV': 'West Virginia', 'WI': 'Wisconsin', 'WY': 'Wyoming',
   };
   
-  return Object.entries(stateNames).map(([code, name]) => {
-    const stateConfig = STATE_TAXES[code];
-    return {
-      code,
-      name,
-      hasIncomeTax: stateConfig?.type !== 'none',
-    };
-  }).sort((a, b) => a.name.localeCompare(b.name));
+  return Object.entries(stateNames).map(([code, name]) => ({
+    code,
+    name,
+    hasIncomeTax: !NO_INCOME_TAX_STATES.includes(code),
+  })).sort((a, b) => a.name.localeCompare(b.name));
 }
