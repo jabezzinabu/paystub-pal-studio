@@ -28,8 +28,8 @@ const CHOICES = [
     name: 'A pay stub website',
     points: [
       'Usually charges for every stub',
-      'Often keeps nothing, so you type your crew in again',
-      'You keep track of each person’s year-to-date totals',
+      'Some delete your details afterward, so you type the crew in again',
+      'You work out and enter each person’s year-to-date totals',
     ],
   },
   {
