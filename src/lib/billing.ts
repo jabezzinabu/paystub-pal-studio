@@ -41,7 +41,7 @@ export async function readBilling(checkNow = false): Promise<Billing | null> {
 /** Says no before anything is saved. The database has the last word, so a check that can't run is let through. */
 export async function requirePlan(payDates: string[]): Promise<void> {
   const billing = await readBilling().catch(() => null);
-  if (!billing || billing.has_plan) return;
+  if (!billing?.is_on || billing.has_plan) return;
   const dates = new Set([...payDates, ...(billing.free_date ? [billing.free_date] : [])]);
   if (dates.size > 1) {
     throw new Error(`Your first payday was free. To make stubs for another pay date, start the $${MONTHLY_PRICE} monthly plan in Settings.`);
