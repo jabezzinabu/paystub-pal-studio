@@ -128,20 +128,20 @@ export function ImportReviewTable({
   };
 
   const getConfidenceBadge = (confidence: number) => {
-    if (confidence >= 0.9) return <Badge variant="default" className="bg-green-500"><CheckCircle2 className="w-3 h-3 mr-1" />High</Badge>;
+    if (confidence >= 0.9) return <Badge variant="default" className="bg-success"><CheckCircle2 className="w-3 h-3 mr-1" />High</Badge>;
     if (confidence >= 0.7) return <Badge variant="secondary">Medium</Badge>;
     return <Badge variant="destructive"><AlertCircle className="w-3 h-3 mr-1" />Low</Badge>;
   };
 
   const ytdFields = [
-    { key: 'ytd_gross_pay', label: 'YTD Gross' },
-    { key: 'ytd_federal_tax', label: 'YTD Federal Tax' },
-    { key: 'ytd_state_tax', label: 'YTD State Tax' },
-    { key: 'ytd_local_tax', label: 'YTD Local Tax' },
-    { key: 'ytd_social_security', label: 'YTD SS' },
-    { key: 'ytd_medicare', label: 'YTD Medicare' },
-    { key: 'ytd_other_deductions', label: 'YTD Other Ded.' },
-    { key: 'ytd_net_pay', label: 'YTD Net' },
+    { key: 'ytd_gross_pay', label: 'Gross this year' },
+    { key: 'ytd_federal_tax', label: 'Federal Tax this year' },
+    { key: 'ytd_state_tax', label: 'State Tax this year' },
+    { key: 'ytd_local_tax', label: 'Local Tax this year' },
+    { key: 'ytd_social_security', label: 'SS this year' },
+    { key: 'ytd_medicare', label: 'Medicare this year' },
+    { key: 'ytd_other_deductions', label: 'Other Ded. this year' },
+    { key: 'ytd_net_pay', label: 'Net this year' },
   ];
 
   const currentFields = [
@@ -195,7 +195,7 @@ export function ImportReviewTable({
 
           return (
             <Collapsible key={index} open={isExpanded} onOpenChange={() => toggleRow(index)}>
-              <div className={`border rounded-lg ${emp.confidence < 0.7 ? 'border-yellow-400' : 'border-border'} ${!hasExistingYtd && emp.matched_employee_id ? 'bg-yellow-50 dark:bg-yellow-900/10' : ''}`}>
+              <div className={`border rounded-lg ${emp.confidence < 0.7 ? 'border-yellow-400' : 'border-border'} ${!hasExistingYtd && emp.matched_employee_id ? 'bg-yellow-50' : ''}`}>
                 {/* Header Row */}
                 <CollapsibleTrigger className="w-full">
                   <div className="flex items-center justify-between p-4 hover:bg-muted/50">
@@ -219,7 +219,7 @@ export function ImportReviewTable({
                         <div className="font-semibold text-green-600">{formatCurrency(emp.current_gross_pay - emp.current_federal_tax - emp.current_state_tax - (emp.current_local_tax || 0) - (emp.current_state_programs || 0) - emp.current_social_security - emp.current_medicare - emp.current_other_deductions)}</div>
                       </div>
                       {emp.use_calculated_taxes && (
-                        <Badge variant="secondary" className="bg-blue-100 text-blue-700">
+                        <Badge variant="secondary" className="">
                           <Sparkles className="w-3 h-3 mr-1" /> Calculated
                         </Badge>
                       )}
@@ -336,15 +336,15 @@ export function ImportReviewTable({
 
                     {/* YTD Cross-Reference */}
                     <div className="bg-muted/50 rounded-lg p-3">
-                      <h4 className="text-sm font-medium mb-2">YTD Summary</h4>
+                      <h4 className="text-sm font-medium mb-2">Totals for the year</h4>
                       {!hasExistingYtd && emp.matched_employee_id && (
-                        <div className="mb-2 p-2 bg-yellow-100 dark:bg-yellow-900/20 rounded text-xs text-yellow-700 dark:text-yellow-300">
-                          ⚠️ No previous YTD records found. Starting from $0.
+                        <div className="mb-2 p-2 bg-yellow-100 rounded text-xs text-yellow-700">
+                          No totals here yet, so this starts from $0.
                         </div>
                       )}
                       <div className="grid grid-cols-3 gap-4 text-sm">
                         <div>
-                          <div className="text-xs text-muted-foreground mb-1">Previous YTD</div>
+                          <div className="text-xs text-muted-foreground mb-1">Before</div>
                           <div>Gross: {formatCurrency(previousYtd.ytd_gross_pay)}</div>
                           <div>Fed Tax: {formatCurrency(previousYtd.ytd_federal_tax)}</div>
                         </div>
@@ -354,7 +354,7 @@ export function ImportReviewTable({
                           <div>Fed Tax: {formatCurrency(emp.current_federal_tax)}</div>
                         </div>
                         <div className="font-medium">
-                          <div className="text-xs text-muted-foreground mb-1">= New YTD</div>
+                          <div className="text-xs text-muted-foreground mb-1">= New total</div>
                           <div>Gross: {formatCurrency(projectedYtd.gross)}</div>
                           <div>Fed Tax: {formatCurrency(projectedYtd.federal)}</div>
                         </div>
@@ -374,13 +374,12 @@ export function ImportReviewTable({
   return (
     <div className="overflow-x-auto">
       {hasEmptyYtdData && (
-        <div className="mb-4 p-3 bg-yellow-100 dark:bg-yellow-900/20 border border-yellow-300 dark:border-yellow-700 rounded-lg flex items-start gap-2">
-          <AlertCircle className="w-5 h-5 text-yellow-600 dark:text-yellow-500 flex-shrink-0 mt-0.5" />
+        <div className="mb-4 p-3 bg-yellow-100 border border-yellow-300 rounded-lg flex items-start gap-2">
+          <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
           <div>
-            <p className="font-medium text-yellow-800 dark:text-yellow-200">Some YTD values appear to be missing</p>
-            <p className="text-sm text-yellow-700 dark:text-yellow-300">
-              The AI may not have found YTD data in your document. You can manually enter the values in the fields below, 
-              or the document format may not contain YTD information.
+            <p className="font-medium text-yellow-800">Some totals for the year look missing</p>
+            <p className="text-sm text-yellow-700">
+              The PDF may not show them. You can type them in below.
             </p>
           </div>
         </div>
@@ -399,7 +398,7 @@ export function ImportReviewTable({
         </TableHeader>
         <TableBody>
           {employees.map((emp, index) => (
-            <TableRow key={index} className={`${emp.confidence < 0.7 ? 'bg-yellow-50 dark:bg-yellow-900/10' : ''} ${getYtdWarning(emp) ? 'bg-orange-50 dark:bg-orange-900/10 border-l-4 border-orange-400' : ''}`}>
+            <TableRow key={index} className={`${emp.confidence < 0.7 ? 'bg-yellow-50' : ''} ${getYtdWarning(emp) ? 'bg-orange-50 border-l-4 border-orange-400' : ''}`}>
               <TableCell>
                 <div className="space-y-1">
                   <div className="font-medium">{emp.first_name} {emp.last_name}</div>
@@ -470,7 +469,7 @@ export function ImportReviewTable({
                     </DialogTrigger>
                     <DialogContent>
                       <DialogHeader>
-                        <DialogTitle>Add YTD Adjustment</DialogTitle>
+                        <DialogTitle>Adjust their totals</DialogTitle>
                       </DialogHeader>
                       <div className="space-y-4">
                         <div>

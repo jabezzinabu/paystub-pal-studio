@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { StubSide } from '@/components/StubSide';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -29,15 +29,8 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Choose a new password</CardTitle>
-          {!loading && !user && (
-            <CardDescription>This link has expired or was already used. Ask for a new one from the sign-in page.</CardDescription>
-          )}
-        </CardHeader>
-        <CardContent>
+    <StubSide>
+      <h1 className="mb-6">Choose a new password</h1>
           {loading ? (
             <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
           ) : user ? (
@@ -58,10 +51,11 @@ export default function ResetPassword() {
               <Button type="submit" className="w-full" disabled={saving}>Save password</Button>
             </form>
           ) : (
-            <Button asChild className="w-full"><Link to="/auth">Go to sign in</Link></Button>
+            <>
+              <p className="mb-6">This link has expired or was already used. Ask for a new one on the sign-in page.</p>
+              <Button asChild className="w-full"><Link to="/auth">Go to sign in</Link></Button>
+            </>
           )}
-        </CardContent>
-      </Card>
-    </div>
+    </StubSide>
   );
 }

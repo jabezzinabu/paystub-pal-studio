@@ -2,112 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Paystub Generator SaaS Design System
-   Professional HR/Finance aesthetic with a modern, clean look
-*/
-
+/* Paper: white pages, near-black ink, and the yellow of a carbon copy. Blue is for what someone typed. */
 @layer base {
   :root {
-    /* Primary: Deep navy blue - professional, trustworthy */
-    --background: 120 20% 98%;
-    --foreground: 145 31% 11%;
+    --background: 0 0% 100%;
+    --foreground: 45 21% 7%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 45 21% 7%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 45 21% 7%;
 
-    /* Primary action color: Rich indigo */
-    --primary: 235 75% 53%;
+    --primary: 45 21% 7%;
     --primary-foreground: 0 0% 100%;
 
-    /* Secondary: Soft gray-blue */
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 48 33% 94%;
+    --secondary-foreground: 45 21% 7%;
 
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 48 33% 96%;
+    --muted-foreground: 44 8% 37%;
 
-    /* Accent: Teal for success/positive actions */
-    --accent: 173 58% 39%;
-    --accent-foreground: 0 0% 100%;
+    /* Hover and selected rows */
+    --accent: 50 100% 90%;
+    --accent-foreground: 45 21% 7%;
 
-    --destructive: 0 84% 60%;
+    /* The yellow field a stub prints on */
+    --canary: 49 100% 56%;
+    /* Typed amounts, links and focus */
+    --pen: 225 78% 47%;
+
+    --destructive: 4 74% 42%;
     --destructive-foreground: 0 0% 100%;
 
-    /* Success: Green for completed states */
-    --success: 142 71% 45%;
+    --success: 151 65% 27%;
     --success-foreground: 0 0% 100%;
 
-    /* Warning: Amber for attention needed */
-    --warning: 38 92% 50%;
+    --warning: 32 90% 38%;
     --warning-foreground: 0 0% 100%;
 
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 234 89% 54%;
+    --border: 46 21% 87%;
+    --input: 46 12% 62%;
+    --ring: 225 78% 47%;
 
-    --radius: 0.5rem;
+    --radius: 0.75rem;
 
-    /* Sidebar */
-    --sidebar-background: 149 47% 17%;
-    --sidebar-foreground: 120 25% 97%;
-    --sidebar-primary: 235 75% 53%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 45 21% 7%;
+    --sidebar-primary: 45 21% 7%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 149 42% 24%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 149 35% 26%;
-    --sidebar-ring: 234 89% 64%;
-
-    /* Custom gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(234 89% 54%), hsl(264 89% 54%));
-    --gradient-accent: linear-gradient(135deg, hsl(173 58% 39%), hsl(173 58% 50%));
-  }
-
-  .dark {
-    --background: 222 47% 8%;
-    --foreground: 210 40% 98%;
-
-    --card: 222 47% 11%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 222 47% 11%;
-    --popover-foreground: 210 40% 98%;
-
-    --primary: 234 89% 64%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
-
-    --accent: 173 58% 45%;
-    --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 40% 98%;
-
-    --success: 142 71% 45%;
-    --success-foreground: 0 0% 100%;
-
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
-
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 234 89% 64%;
-
-    --sidebar-background: 222 47% 6%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 234 89% 64%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 40% 12%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 222 30% 15%;
-    --sidebar-ring: 234 89% 64%;
+    --sidebar-accent: 50 100% 90%;
+    --sidebar-accent-foreground: 45 21% 7%;
+    --sidebar-border: 46 21% 87%;
+    --sidebar-ring: 225 78% 47%;
   }
 }
 
@@ -117,36 +64,80 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: "Public Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    @apply bg-background font-sans text-foreground antialiased;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-semibold tracking-tight;
+  h1 {
+    @apply text-[clamp(2rem,4vw,3.25rem)] font-extrabold leading-[1.04] tracking-[-0.03em] text-balance;
   }
 }
 
+/* A stub coming out of the printer. Used in the app and on the public page. */
 @layer components {
-  .btn-gradient {
-    background: var(--gradient-primary);
-    @apply text-white shadow-lg hover:shadow-xl transition-all duration-200;
+  .field {
+    @apply flex flex-col items-center justify-center bg-canary px-4 py-8 md:px-8 md:py-14;
   }
 
-  .card-elevated {
-    @apply bg-card border border-border shadow-sm hover:shadow-md transition-shadow duration-200;
+  .printer {
+    @apply w-full max-w-[470px];
   }
 
-  .input-focused {
-    @apply focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200;
+  .printer > .slot {
+    @apply relative z-[2] h-4 rounded-full bg-primary;
+    box-shadow: 0 3px 0 rgb(0 0 0 / 0.15);
+  }
+
+  .printer > .out {
+    @apply mx-auto w-[calc(100%-28px)] overflow-hidden pb-6;
+  }
+
+  .stub {
+    @apply bg-white px-4 pt-5 text-foreground sm:px-6;
+    --tear: 9px;
+    filter: drop-shadow(0 12px 14px rgb(122 91 0 / 0.25));
+    animation: print 0.95s steps(16);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--tear)),
+      95% 100%, 90% calc(100% - var(--tear)), 85% 100%, 80% calc(100% - var(--tear)),
+      75% 100%, 70% calc(100% - var(--tear)), 65% 100%, 60% calc(100% - var(--tear)),
+      55% 100%, 50% calc(100% - var(--tear)), 45% 100%, 40% calc(100% - var(--tear)),
+      35% 100%, 30% calc(100% - var(--tear)), 25% 100%, 20% calc(100% - var(--tear)),
+      15% 100%, 10% calc(100% - var(--tear)), 5% 100%, 0 calc(100% - var(--tear)));
+  }
+
+  .stub table {
+    @apply w-full border-collapse text-[0.9375rem];
+  }
+
+  .stub th {
+    @apply pb-1 pt-3 text-right text-sm font-normal text-muted-foreground;
+  }
+
+  .stub td {
+    @apply py-1.5 text-right;
+  }
+
+  .stub th:first-child,
+  .stub td:first-child {
+    @apply pr-3 text-left;
+  }
+
+  .stub .total td {
+    @apply border-t-2 border-foreground pb-8 pt-3 text-[1.0625rem] font-extrabold;
   }
 }
 
-@layer utilities {
-  .text-gradient {
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+@keyframes print {
+  from {
+    transform: translateY(-101%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

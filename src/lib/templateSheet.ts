@@ -1,6 +1,6 @@
 // The payroll spreadsheet: blank, or already filled in with the crew for the next payday.
 import * as XLSX from 'xlsx';
-import { parsePayDate } from './taxTables';
+import { nextPeriod, type Period } from './payday';
 
 export interface TemplateColumn {
   field: string;
@@ -82,31 +82,9 @@ export interface CrewMember {
   is_active: boolean | null;
 }
 
-export interface LastStub {
+export interface LastStub extends Period {
   employee_id: string;
-  pay_period_start: string;
-  pay_period_end: string;
-  pay_date: string;
   overtime_rate: number;
-}
-
-const DAY = 86400000;
-const days = (from: string, to: string) => Math.round((parsePayDate(to).getTime() - parsePayDate(from).getTime()) / DAY);
-function addDays(date: string, count: number): string {
-  const day = parsePayDate(date);
-  const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + count);
-  return [next.getFullYear(), next.getMonth() + 1, next.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
-}
-
-/** The period after this one. Null unless it's one or two whole weeks, since other lengths can't just be moved on. */
-export function nextPeriod(last: LastStub): Pick<LastStub, 'pay_period_start' | 'pay_period_end' | 'pay_date'> | null {
-  const length = days(last.pay_period_start, last.pay_period_end) + 1;
-  if (length !== 7 && length !== 14) return null;
-  return {
-    pay_period_start: addDays(last.pay_period_start, length),
-    pay_period_end: addDays(last.pay_period_end, length),
-    pay_date: addDays(last.pay_date, length),
-  };
 }
 
 const words = (value: string | null) =>

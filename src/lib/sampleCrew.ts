@@ -1,6 +1,7 @@
 // The made-up crew on the public page. It runs through the same tax code as a real payroll.
 import { calculatePayrollTaxes } from './taxCalculator';
 import { parsePayDate } from './taxTables';
+import type { StubFigures } from './payday';
 
 export interface SampleWorker {
   name: string;
@@ -64,5 +65,37 @@ export function sampleStub(worker: SampleWorker, state: string): SampleStub {
     medicare: result.medicare,
     taxes,
     net: cents(gross - taxes),
+  };
+}
+
+const NOTHING_ELSE = {
+  overtime_hours: 0, overtime_rate: 0, overtime_pay: 0, bonus: 0, commission: 0, other_earnings: 0,
+  health_insurance: 0, dental_insurance: 0, vision_insurance: 0, retirement_401k: 0,
+};
+
+/** The sample as a full stub, with the hours of earlier sample paydays in its yearly totals. */
+export function sampleFigures(worker: SampleWorker, state: string, earlierHours: number[]): StubFigures {
+  const now = sampleStub(worker, state);
+  const all = [...earlierHours.map((hours) => sampleStub({ ...worker, hours }, state)), now];
+  const year = (pick: (stub: SampleStub) => number | null) => cents(all.reduce((sum, stub) => sum + (pick(stub) || 0), 0));
+  return {
+    ...NOTHING_ELSE,
+    regular_hours: worker.hours,
+    regular_rate: worker.rate,
+    regular_pay: now.gross,
+    gross_pay: now.gross,
+    federal_tax: now.federal,
+    state_tax: now.state || 0,
+    social_security: now.socialSecurity,
+    medicare: now.medicare,
+    other_deductions: now.statePrograms,
+    total_deductions: now.taxes,
+    net_pay: now.net,
+    ytd_gross_pay: year((stub) => stub.gross),
+    ytd_federal_tax: year((stub) => stub.federal),
+    ytd_state_tax: year((stub) => stub.state),
+    ytd_social_security: year((stub) => stub.socialSecurity),
+    ytd_medicare: year((stub) => stub.medicare),
+    ytd_net_pay: year((stub) => stub.net),
   };
 }

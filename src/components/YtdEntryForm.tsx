@@ -57,7 +57,7 @@ export function YtdEntryForm({ initialData, onSubmit, onCancel, isLoading }: Ytd
     <form onSubmit={handleSubmit}>
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">YTD Values</CardTitle>
+          <CardTitle className="text-lg">Totals for the year</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Earnings Section */}
@@ -65,7 +65,7 @@ export function YtdEntryForm({ initialData, onSubmit, onCancel, isLoading }: Ytd
             <h4 className="font-medium text-sm text-muted-foreground">Earnings</h4>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="ytd_gross_pay">YTD Gross Pay</Label>
+                <Label htmlFor="ytd_gross_pay">Gross Pay</Label>
                 <Input
                   id="ytd_gross_pay"
                   type="number"
@@ -75,7 +75,7 @@ export function YtdEntryForm({ initialData, onSubmit, onCancel, isLoading }: Ytd
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="ytd_net_pay">YTD Net Pay</Label>
+                <Label htmlFor="ytd_net_pay">Net Pay</Label>
                 <Input
                   id="ytd_net_pay"
                   type="number"
@@ -190,13 +190,13 @@ export function YtdEntryForm({ initialData, onSubmit, onCancel, isLoading }: Ytd
           <div className="bg-muted/50 rounded-lg p-4">
             <h4 className="font-medium text-sm mb-2">Summary</h4>
             <div className="grid grid-cols-2 gap-2 text-sm">
-              <span className="text-muted-foreground">YTD Gross:</span>
+              <span className="text-muted-foreground">Gross:</span>
               <span className="font-medium">{formatCurrency(formData.ytd_gross_pay)}</span>
               <span className="text-muted-foreground">Total Taxes:</span>
               <span className="font-medium">{formatCurrency(formData.ytd_federal_tax + formData.ytd_state_tax + formData.ytd_local_tax)}</span>
               <span className="text-muted-foreground">Total FICA:</span>
               <span className="font-medium">{formatCurrency(formData.ytd_social_security + formData.ytd_medicare)}</span>
-              <span className="text-muted-foreground">YTD Net:</span>
+              <span className="text-muted-foreground">Take-home:</span>
               <span className="font-medium">{formatCurrency(formData.ytd_net_pay)}</span>
             </div>
           </div>
@@ -206,7 +206,7 @@ export function YtdEntryForm({ initialData, onSubmit, onCancel, isLoading }: Ytd
               Cancel
             </Button>
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? 'Saving...' : 'Save YTD Record'}
+              {isLoading ? 'Saving...' : 'Save totals'}
             </Button>
           </div>
         </CardContent>

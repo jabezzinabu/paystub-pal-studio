@@ -4,15 +4,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { StubSide } from '@/components/StubSide';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
-import { Building2, Loader2, ArrowRight } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 const US_STATES = [
-  'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
+  'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA',
   'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
   'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ',
   'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC',
@@ -123,32 +123,17 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-lg animate-fade-in">
-        <div className="text-center mb-8">
-          <div className="inline-flex h-16 w-16 rounded-xl bg-primary/10 items-center justify-center mb-4">
-            <Building2 className="h-8 w-8 text-primary" />
-          </div>
-          <h1 className="text-3xl font-bold text-foreground">Set Up Your Company</h1>
-          <p className="text-muted-foreground mt-2">
-            These details go on every stub you make. You can change them later in Settings.
-          </p>
-        </div>
-
-        <Card className="border shadow-lg">
-          <CardHeader>
-            <CardTitle>Company Information</CardTitle>
-            <CardDescription>
-              Only the name is needed to start
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+    <StubSide company={formData.name.trim()}>
+            <h1>Set up your company</h1>
+            <p className="mb-7 mt-3 text-muted-foreground">
+              These details go on every stub. Only the name is needed now, and you can change them in Settings.
+            </p>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="name">Company Name *</Label>
+                <Label htmlFor="name">Company name</Label>
                 <Input
                   id="name"
-                  placeholder="Acme Corporation"
+                  placeholder="Reyes Cleaning"
                   value={formData.name}
                   onChange={(e) => updateField('name', e.target.value)}
                   required
@@ -166,7 +151,7 @@ export default function Onboarding() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="address_line1">Address Line 1</Label>
+                <Label htmlFor="address_line1">Address</Label>
                 <Input
                   id="address_line1"
                   placeholder="123 Main Street"
@@ -176,7 +161,7 @@ export default function Onboarding() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="address_line2">Address Line 2</Label>
+                <Label htmlFor="address_line2">Suite or unit</Label>
                 <Input
                   id="address_line2"
                   placeholder="Suite 100"
@@ -212,7 +197,7 @@ export default function Onboarding() {
                   </Select>
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="zip_code">ZIP Code</Label>
+                  <Label htmlFor="zip_code">ZIP</Label>
                   <Input
                     id="zip_code"
                     placeholder="10001"
@@ -222,7 +207,7 @@ export default function Onboarding() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 rounded-md bg-muted p-3">
+              <div className="flex items-start gap-3 rounded-xl bg-accent p-4">
                 <Checkbox
                   id="is-employer"
                   className="mt-0.5"
@@ -236,20 +221,14 @@ export default function Onboarding() {
 
               <Button 
                 type="submit" 
-                className="w-full mt-6" 
+                size="lg"
+                className="w-full"
                 disabled={isSubmitting || !isEmployer}
               >
-                {isSubmitting ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <ArrowRight className="mr-2 h-4 w-4" />
-                )}
+                {isSubmitting && <Loader2 className="animate-spin" />}
                 Continue
               </Button>
             </form>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    </StubSide>
   );
 }

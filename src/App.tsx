@@ -7,7 +7,7 @@ import { AuthProvider } from "@/lib/auth";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Onboarding from "./pages/Onboarding";
-import Dashboard from "./pages/Dashboard";
+import Payday from "./pages/Payday";
 import Template from "./pages/Template";
 import Generate from "./pages/Generate";
 import Employees from "./pages/Employees";
@@ -32,7 +32,7 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/onboarding" element={<Onboarding />} />
-            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/dashboard" element={<Payday />} />
             <Route path="/template" element={<Template />} />
             <Route path="/generate" element={<Generate />} />
             <Route path="/employees" element={<Employees />} />

@@ -1,28 +1,17 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
-import { DashboardLayout } from '@/components/layouts/DashboardLayout';
+import { DashboardLayout, PageTitle } from '@/components/layouts/DashboardLayout';
+import { money } from '@/components/PaperStub';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Progress } from '@/components/ui/progress';
+import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { useCompany } from '@/hooks/useCompany';
-import { useEmployees, useSaveEmployees } from '@/hooks/useEmployees';
-import { fetchYtdHistory, useCreatePaystubs } from '@/hooks/usePaystubs';
-import { useGeneratePdf } from '@/hooks/useGeneratePdf';
-import { cents, findPerson, payTotals, readSheet, ytdFor, type SheetRow, type ValidationError } from '@/lib/payrollSheet';
-import { anyNeedTaxes, workOutTaxes, type TaxNote } from '@/lib/sheetTaxes';
-import { 
-  Upload, 
-  FileSpreadsheet, 
-  AlertCircle, 
-  CheckCircle, 
-  Loader2,
-  ArrowRight,
-  X
-} from 'lucide-react';
+import { useMakeStubs } from '@/hooks/useMakeStubs';
+import { useDownloadZip } from '@/hooks/useDownloadZip';
+import { payTotals, readSheet, type SheetRow, type ValidationError } from '@/lib/payrollSheet';
+import type { TaxNote } from '@/lib/sheetTaxes';
+import { Download, Loader2, Upload } from 'lucide-react';
 
 const TAX_COLUMNS = [
   ['federal_tax', 'Federal'],
@@ -41,17 +30,15 @@ export default function Generate() {
   const [workedOut, setWorkedOut] = useState(false);
   const [step, setStep] = useState<'upload' | 'preview' | 'generating' | 'complete'>('upload');
   const [progress, setProgress] = useState(0);
-  const [generatedCount, setGeneratedCount] = useState(0);
+  const [made, setMade] = useState<{ ids: string[]; pdfsReady: boolean }>({ ids: [], pdfsReady: true });
 
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { data: company } = useCompany();
-  const { refetch: loadEmployees } = useEmployees();
-  const saveEmployees = useSaveEmployees();
-  const createPaystubs = useCreatePaystubs();
-  const generatePdf = useGeneratePdf();
+  const { fillTaxes, alreadyMade, makeStubs } = useMakeStubs();
+  const downloadZip = useDownloadZip();
+  const repeats = alreadyMade(parsedData);
 
-  const handleFile = useCallback((uploadedFile: File) => {
+  const handleFile = (uploadedFile: File) => {
     setFile(uploadedFile);
     
     const reader = new FileReader();
@@ -74,15 +61,10 @@ export default function Generate() {
 
         let { rows: parsed, errors: validationErrors } = readSheet(jsonData);
         let notes: TaxNote[] = [];
-        // Taxes need clean dates and amounts, so other problems get fixed first
-        const blankTaxes = validationErrors.length === 0 && anyNeedTaxes(parsed);
-        if (blankTaxes) {
+        let filledIn = false;
+        if (validationErrors.length === 0) {
           try {
-            const [onFile, history] = await Promise.all([
-              loadEmployees({ throwOnError: true }),
-              fetchYtdHistory(company.id, parsed.map((row) => row.pay_date)),
-            ]);
-            ({ rows: parsed, errors: validationErrors, notes } = workOutTaxes(parsed, onFile.data || [], history));
+            ({ rows: parsed, errors: validationErrors, notes, workedOut: filledIn } = await fillTaxes(parsed));
           } catch {
             toast({
               variant: 'destructive',
@@ -95,7 +77,7 @@ export default function Generate() {
         setErrors(validationErrors);
         setParsedData(parsed);
         setTaxNotes(notes);
-        setWorkedOut(blankTaxes && validationErrors.length === 0);
+        setWorkedOut(filledIn);
         setStep('preview');
 
         if (validationErrors.length === 0) {
@@ -119,9 +101,9 @@ export default function Generate() {
       }
     };
     reader.readAsArrayBuffer(uploadedFile);
-  }, [toast, company, loadEmployees]);
+  };
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
+  const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     
@@ -135,7 +117,7 @@ export default function Generate() {
         description: 'Please upload an Excel (.xlsx) or CSV file.',
       });
     }
-  }, [handleFile, toast]);
+  };
 
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
@@ -145,111 +127,22 @@ export default function Generate() {
   };
 
   const handleGenerate = async () => {
-    if (!company) return;
-
     setStep('generating');
     setProgress(0);
-
     try {
-      // One entry per person, matched to the employees already on file
-      const people: SheetRow[] = [];
-      const personOfRow = parsedData.map((row) => {
-        const known = findPerson(row, people);
-        if (known !== -1) return known;
-        people.push(row);
-        return people.length - 1;
-      });
-
-      setProgress(20);
-      const employees = await saveEmployees.mutateAsync(people.map((row) => ({
-        employee_id_number: row.employee_id_number || null,
-        first_name: row.first_name,
-        last_name: row.last_name,
-        email: row.email || null,
-        ssn_last_four: row.ssn_last_four || null,
-        address_line1: row.address_line1 || null,
-        city: row.city || null,
-        state: row.state || null,
-        zip_code: row.zip_code || null,
-        department: row.department || null,
-        pay_rate: row.regular_rate || null,
-        // Only when given: a new employee otherwise gets the usual defaults
-        ...(row.pay_frequency && { pay_frequency: row.pay_frequency }),
-        ...(row.filing_status && { filing_status: row.filing_status }),
-        ...(row.state_allowances !== null && { state_allowances: row.state_allowances }),
-      })));
-      setProgress(40);
-
-      // Create paystubs, oldest first, so blank year-to-date columns add up in order
-      const history = await fetchYtdHistory(
-        company.id,
-        parsedData.map((row) => row.pay_date)
-      );
-      const paystubData = parsedData
-        .map((row, index) => ({ row, employeeId: employees[personOfRow[index]].id }))
-        .sort((a, b) => a.row.pay_date.localeCompare(b.row.pay_date))
-        .map(({ row, employeeId }) => {
-          const { regularPay, overtimePay, grossPay, totalDeductions, netPay } = payTotals(row);
-          const earlier = history.get(employeeId) || [];
-          const { date: _date, ...ytd } = ytdFor(row, earlier);
-          history.set(employeeId, [...earlier, { date: row.pay_date, ...ytd }]);
-
-          return {
-            employee_id: employeeId,
-            pay_period_start: row.pay_period_start,
-            pay_period_end: row.pay_period_end,
-            pay_date: row.pay_date,
-            regular_hours: row.regular_hours,
-            regular_rate: row.regular_rate,
-            regular_pay: regularPay,
-            overtime_hours: row.overtime_hours,
-            overtime_rate: row.overtime_rate,
-            overtime_pay: overtimePay,
-            bonus: row.bonus,
-            commission: row.commission,
-            other_earnings: 0,
-            gross_pay: grossPay,
-            federal_tax: row.federal_tax,
-            state_tax: row.state_tax,
-            social_security: row.social_security,
-            medicare: row.medicare,
-            health_insurance: row.health_insurance,
-            dental_insurance: row.dental_insurance,
-            vision_insurance: row.vision_insurance,
-            retirement_401k: row.retirement_401k,
-            // Stubs have no line of their own for state programs
-            other_deductions: cents(row.other_deductions + (row.state_programs || 0)),
-            total_deductions: totalDeductions,
-            net_pay: netPay,
-            ...ytd,
-            pdf_url: null,
-          };
-        });
-
-      setProgress(60);
-      const createdPaystubs = await createPaystubs.mutateAsync(paystubData);
-      
-      // Generate PDFs
-      setProgress(80);
-      if (createdPaystubs && createdPaystubs.length > 0) {
-        await generatePdf.mutateAsync(createdPaystubs.map((p) => p.id));
-      }
-      
-      setProgress(100);
-      setGeneratedCount(parsedData.length);
+      setMade(await makeStubs(parsedData, setProgress));
       setStep('complete');
-
-      toast({
-        title: 'Paystubs generated!',
-        description: `Successfully created ${parsedData.length} paystubs with PDFs.`,
-      });
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error generating paystubs',
-        description: error.message,
-      });
+      toast({ variant: 'destructive', title: 'The stubs were not made', description: error.message });
       setStep('preview');
+    }
+  };
+
+  const handleZip = async () => {
+    try {
+      await downloadZip.mutateAsync(made.ids);
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'The download did not start', description: error.message });
     }
   };
 
@@ -265,250 +158,138 @@ export default function Generate() {
 
   const shownRows = workedOut ? parsedData : parsedData.slice(0, 5);
 
+  if (step === 'complete') {
+    return (
+      <DashboardLayout>
+        <PageTitle
+          title={made.ids.length === 1 ? '1 stub, ready to hand out' : `${made.ids.length} stubs, ready to hand out`}
+          actions={
+            <>
+              <Button size="lg" variant="outline" onClick={() => navigate('/history')}>See each stub</Button>
+              <Button size="lg" onClick={handleZip} disabled={downloadZip.isPending}>
+                {downloadZip.isPending ? <Loader2 className="animate-spin" /> : <Download />} Download them all
+              </Button>
+            </>
+          }
+        >
+          {made.pdfsReady
+            ? 'Each person’s totals for the year are saved, and the next payday adds to them.'
+            : 'They’re saved, but some PDFs weren’t drawn. The download draws them again.'}
+        </PageTitle>
+        <button type="button" className="h-11 font-semibold text-pen hover:underline" onClick={resetUpload}>Upload another spreadsheet</button>
+      </DashboardLayout>
+    );
+  }
+
+  if (step === 'generating') {
+    return (
+      <DashboardLayout>
+        <PageTitle title="Making the stubs">Saving your crew and drawing each PDF.</PageTitle>
+        <Progress value={progress} className="max-w-md" />
+      </DashboardLayout>
+    );
+  }
+
+  if (step === 'upload') {
+    return (
+      <DashboardLayout>
+        <PageTitle title="Upload a spreadsheet">Leave the tax columns blank and we work them out. You check every row before a stub is made.</PageTitle>
+        <label
+          htmlFor="file-input"
+          className={cn('flex min-h-72 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-foreground p-8 text-center transition hover:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring', isDragging && 'bg-canary')}
+          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+        >
+          <Upload className="mb-2 h-9 w-9" />
+          <span className="text-2xl font-extrabold tracking-tight">Drop your file here, or choose one</span>
+          <span className="text-muted-foreground">Excel (.xlsx) or CSV</span>
+          <input id="file-input" type="file" accept=".xlsx,.csv" onChange={handleFileInput} className="sr-only" />
+        </label>
+        <p className="mt-5">
+          Need the spreadsheet? <Link to="/template" className="font-semibold text-pen hover:underline">Get it here</Link>, blank or with your crew already filled in.
+        </p>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout>
-      <div className="max-w-5xl mx-auto">
-        <div className="text-center mb-8">
-          <div className="inline-flex h-16 w-16 rounded-xl bg-primary/10 items-center justify-center mb-4">
-            <Upload className="h-8 w-8 text-primary" />
-          </div>
-          <h1 className="text-3xl font-bold text-foreground">Generate Paystubs</h1>
-          <p className="text-muted-foreground mt-2">
-            Upload your spreadsheet to generate paystubs in bulk
-          </p>
-        </div>
-
-        {/* Step indicator */}
-        <div className="flex items-center justify-center gap-2 mb-8">
-          {['upload', 'preview', 'generating', 'complete'].map((s, i) => (
-            <div key={s} className="flex items-center">
-              <div className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium ${
-                step === s ? 'bg-primary text-primary-foreground' : 
-                ['upload', 'preview', 'generating', 'complete'].indexOf(step) > i ? 'bg-success text-success-foreground' : 
-                'bg-muted text-muted-foreground'
-              }`}>
-                {['upload', 'preview', 'generating', 'complete'].indexOf(step) > i ? (
-                  <CheckCircle className="h-4 w-4" />
-                ) : (
-                  i + 1
-                )}
-              </div>
-              {i < 3 && <div className={`w-12 h-0.5 mx-2 ${
-                ['upload', 'preview', 'generating', 'complete'].indexOf(step) > i ? 'bg-success' : 'bg-muted'
-              }`} />}
-            </div>
-          ))}
-        </div>
-
-        {step === 'upload' && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Upload Spreadsheet</CardTitle>
-              <CardDescription>
-                Upload your filled template file (Excel or CSV). Leave the tax columns blank and we'll work them out.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div
-                className={`border-2 border-dashed rounded-lg p-12 text-center transition-colors ${
-                  isDragging ? 'border-primary bg-primary/5' : 'border-muted-foreground/25 hover:border-muted-foreground/50'
-                }`}
-                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-              >
-                <FileSpreadsheet className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-lg font-medium mb-2">Drop your file here</p>
-                <p className="text-muted-foreground mb-4">or click to browse</p>
-                <input
-                  type="file"
-                  accept=".xlsx,.csv"
-                  onChange={handleFileInput}
-                  className="hidden"
-                  id="file-input"
-                />
-                <label htmlFor="file-input">
-                  <Button asChild>
-                    <span>
-                      <Upload className="h-4 w-4 mr-2" />
-                      Select File
-                    </span>
-                  </Button>
-                </label>
-                <p className="text-sm text-muted-foreground mt-4">
-                  Supported formats: .xlsx, .csv
-                </p>
-              </div>
-
-              <div className="mt-6 text-center">
-                <p className="text-sm text-muted-foreground mb-2">Don't have the template yet?</p>
-                <Link to="/template">
-                  <Button variant="outline" size="sm">
-                    Download Template
-                  </Button>
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {step === 'preview' && (
+      <PageTitle
+        title={errors.length > 0 ? 'A few things to fix first' : 'Check it, then make the stubs'}
+        actions={
           <>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-xl font-semibold">{file?.name}</h2>
-                <p className="text-muted-foreground">{parsedData.length} records found</p>
-              </div>
-              <Button variant="ghost" size="sm" onClick={resetUpload}>
-                <X className="h-4 w-4 mr-2" />
-                Upload Different File
-              </Button>
-            </div>
-
-            {errors.length > 0 && (
-              <Alert variant="destructive" className="mb-6">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Validation Errors</AlertTitle>
-                <AlertDescription>
-                  <div className="mt-2 max-h-32 overflow-y-auto">
-                    {errors.slice(0, 10).map((error, index) => (
-                      <p key={index} className="text-sm">
-                        Row {error.row}: {error.message}
-                      </p>
-                    ))}
-                    {errors.length > 10 && (
-                      <p className="text-sm font-medium mt-2">
-                        ...and {errors.length - 10} more errors
-                      </p>
-                    )}
-                  </div>
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {workedOut && (
-              <Alert className="mb-6">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Check the taxes before you generate</AlertTitle>
-                <AlertDescription>
-                  <p>We worked out the taxes you left blank. To change one, type it in your spreadsheet and upload it again.</p>
-                  {taxNotes.length > 0 && (
-                    <ul className="mt-2 list-disc space-y-1 pl-5">
-                      {taxNotes.map(({ message, rows }) => (
-                        <li key={message}>
-                          {message} <span className="text-muted-foreground">({rows.length === 1 ? 'Row' : 'Rows'} {rows.join(', ')})</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </AlertDescription>
-              </Alert>
-            )}
-
-            <Card className="mb-6">
-              <CardHeader>
-                <CardTitle>Data Preview</CardTitle>
-                <CardDescription>{workedOut ? 'Every row, with its taxes' : 'First 5 rows of your data'}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Pay Period</TableHead>
-                        <TableHead className="text-right">Regular Hours</TableHead>
-                        <TableHead className="text-right">Rate</TableHead>
-                        <TableHead className="text-right">Gross Pay</TableHead>
-                        {workedOut && TAX_COLUMNS.map(([field, name]) => (
-                          <TableHead key={field} className="text-right">{name}</TableHead>
-                        ))}
-                        <TableHead className="text-right">Net Pay</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {shownRows.map((row, index) => {
-                        const { grossPay, netPay } = payTotals(row);
-
-                        return (
-                          <TableRow key={index}>
-                            <TableCell className="font-medium">
-                              {row.first_name} {row.last_name}
-                            </TableCell>
-                            <TableCell>
-                              {row.pay_period_start} - {row.pay_period_end}
-                            </TableCell>
-                            <TableCell className="text-right">{row.regular_hours}</TableCell>
-                            <TableCell className="text-right">${row.regular_rate.toFixed(2)}</TableCell>
-                            <TableCell className="text-right">${grossPay.toFixed(2)}</TableCell>
-                            {workedOut && TAX_COLUMNS.map(([field]) => (
-                              <TableCell key={field} className="text-right">${(row[field] || 0).toFixed(2)}</TableCell>
-                            ))}
-                            <TableCell className="text-right font-semibold">${netPay.toFixed(2)}</TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-                {parsedData.length > shownRows.length && (
-                  <p className="text-sm text-muted-foreground mt-4 text-center">
-                    ...and {parsedData.length - shownRows.length} more records
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-
-            <div className="flex justify-end gap-4">
-              <Button variant="outline" onClick={resetUpload}>Cancel</Button>
-              <Button 
-                onClick={handleGenerate} 
-                disabled={errors.length > 0}
-              >
-                Generate {parsedData.length} Paystubs
-                <ArrowRight className="h-4 w-4 ml-2" />
-              </Button>
-            </div>
+            <Button size="lg" variant="outline" onClick={resetUpload}>Use another file</Button>
+            <Button size="lg" onClick={handleGenerate} disabled={errors.length > 0 || parsedData.length === 0}>
+              Make {parsedData.length} {parsedData.length === 1 ? 'stub' : 'stubs'}
+            </Button>
           </>
-        )}
+        }
+      >
+        {file?.name}, {parsedData.length === 1 ? '1 row' : `${parsedData.length} rows`}
+      </PageTitle>
 
-        {step === 'generating' && (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <Loader2 className="h-12 w-12 animate-spin mx-auto text-primary mb-4" />
-              <h2 className="text-xl font-semibold mb-2">Generating Paystubs...</h2>
-              <p className="text-muted-foreground mb-6">
-                Creating employee records and generating paystubs
-              </p>
-              <Progress value={progress} className="max-w-md mx-auto" />
-              <p className="text-sm text-muted-foreground mt-2">{progress}% complete</p>
-            </CardContent>
-          </Card>
+      <div className="space-y-4">
+        {errors.length > 0 && (
+          <Notice title="Fix these in your spreadsheet, then upload it again" bad>
+            {errors.slice(0, 10).map((error, index) => <li key={index}>Row {error.row}: {error.message}</li>)}
+            {errors.length > 10 && <li>And {errors.length - 10} more</li>}
+          </Notice>
         )}
-
-        {step === 'complete' && (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <div className="h-16 w-16 rounded-full bg-success/10 flex items-center justify-center mx-auto mb-4">
-                <CheckCircle className="h-8 w-8 text-success" />
-              </div>
-              <h2 className="text-2xl font-bold mb-2">Paystubs Generated!</h2>
-              <p className="text-muted-foreground mb-6">
-                Successfully created {generatedCount} paystubs
-              </p>
-              <div className="flex justify-center gap-4">
-                <Button variant="outline" onClick={resetUpload}>
-                  Generate More
-                </Button>
-                <Button onClick={() => navigate('/history')}>
-                  View Paystubs
-                  <ArrowRight className="h-4 w-4 ml-2" />
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+        {repeats.length > 0 && (
+          <Notice title="Some of these stubs already exist" bad>
+            <li>
+              {repeats.map((row) => `${row.first_name} ${row.last_name}`).join(', ')} already {repeats.length === 1 ? 'has' : 'have'} a stub for this pay date. Going on makes a second one.
+            </li>
+          </Notice>
+        )}
+        {workedOut && (
+          <Notice title="We worked out the taxes you left blank">
+            <li>To change one, type it in your spreadsheet and upload it again.</li>
+            {taxNotes.map(({ message, rows }) => (
+              <li key={message}>{message} <span className="text-muted-foreground">({rows.length === 1 ? 'Row' : 'Rows'} {rows.join(', ')})</span></li>
+            ))}
+          </Notice>
         )}
       </div>
+
+      <div className="mt-8 overflow-x-auto">
+        <table className="w-full whitespace-nowrap text-right">
+          <thead className="text-sm text-muted-foreground">
+            <tr className="border-b border-foreground [&>th]:py-2 [&>th]:pl-5 [&>th]:font-normal">
+              <th className="!pl-0 text-left">Name</th><th className="text-left">Pay period</th><th>Hours</th><th>Rate</th><th>Gross</th>
+              {workedOut && TAX_COLUMNS.map(([field, name]) => <th key={field}>{name}</th>)}
+              <th>Take-home</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shownRows.map((row, index) => {
+              const { grossPay, netPay } = payTotals(row);
+              return (
+                <tr key={index} className="border-b [&>td]:py-3 [&>td]:pl-5">
+                  <td className="!pl-0 text-left font-bold">{row.first_name} {row.last_name}</td>
+                  <td className="text-left text-muted-foreground">{row.pay_period_start} to {row.pay_period_end}</td>
+                  <td>{row.regular_hours}{row.overtime_hours > 0 && ` + ${row.overtime_hours}`}</td>
+                  <td>{money(row.regular_rate)}</td>
+                  <td>{money(grossPay)}</td>
+                  {workedOut && TAX_COLUMNS.map(([field]) => <td key={field}>{money(row[field])}</td>)}
+                  <td className="font-bold">{money(netPay)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {parsedData.length > shownRows.length && <p className="mt-3 text-muted-foreground">And {parsedData.length - shownRows.length} more rows</p>}
     </DashboardLayout>
+  );
+}
+
+function Notice({ title, bad, children }: { title: string; bad?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={cn('rounded-2xl p-4', bad ? 'border-2 border-destructive' : 'bg-accent')}>
+      <p className="font-bold">{title}</p>
+      <ul className="mt-1 space-y-1">{children}</ul>
+    </div>
   );
 }

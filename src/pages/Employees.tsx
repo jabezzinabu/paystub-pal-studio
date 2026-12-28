@@ -1,271 +1,130 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/lib/auth';
-import { useCompany } from '@/hooks/useCompany';
-import { useEmployees, useBulkDeleteEmployees } from '@/hooks/useEmployees';
-import { DashboardLayout } from '@/components/layouts/DashboardLayout';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Users, Eye, Upload, Pencil, Trash2, X } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
-import { useQuery } from '@tanstack/react-query';
-import { useToast } from '@/hooks/use-toast';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { UserPlus } from 'lucide-react';
+import { AddPerson } from '@/components/AddPerson';
+import { DashboardLayout, PageTitle } from '@/components/layouts/DashboardLayout';
+import { money } from '@/components/PaperStub';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useCompany } from '@/hooks/useCompany';
+import { useBulkDeleteEmployees, useEmployees, useUpdateEmployee } from '@/hooks/useEmployees';
+import { useYtdTotals } from '@/hooks/useYtdTotals';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 export default function Employees() {
-  const { user, loading: authLoading } = useAuth();
-  const { data: company, isLoading: companyLoading } = useCompany();
+  const { data: company } = useCompany();
   const { data: employees, isLoading } = useEmployees();
-  const bulkDeleteEmployees = useBulkDeleteEmployees();
-  const navigate = useNavigate();
+  const { totals } = useYtdTotals();
+  const removePeople = useBulkDeleteEmployees();
+  const updateEmployee = useUpdateEmployee();
   const { toast } = useToast();
+  const [adding, setAdding] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState(false);
 
-  const [editMode, setEditMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const year = String(new Date().getFullYear());
+  const doneChoosing = () => { setChoosing(false); setChosen([]); setConfirming(false); };
+  const toggle = (id: string) => setChosen((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
 
-  // Fetch latest YTD data for all employees
-  const { data: ytdData } = useQuery({
-    queryKey: ['employees-ytd-summary', company?.id],
-    queryFn: async () => {
-      if (!company?.id) return {};
-      
-      const { data, error } = await supabase
-        .from('employee_ytd_imports')
-        .select('employee_id, ytd_gross_pay, import_date, created_at')
-        .eq('company_id', company.id)
-        .order('import_date', { ascending: false })
-        .order('created_at', { ascending: false });
-      
-      if (error) throw error;
-      
-      const ytdMap: Record<string, number | null> = {};
-      data?.forEach(record => {
-        if (record.employee_id && !(record.employee_id in ytdMap)) {
-          ytdMap[record.employee_id] = record.ytd_gross_pay;
-        }
-      });
-      
-      return ytdMap;
-    },
-    enabled: !!company?.id,
-    staleTime: 0,
-    refetchOnMount: 'always',
-  });
-
-  useEffect(() => {
-    if (!authLoading && !user) navigate('/auth');
-  }, [user, authLoading, navigate]);
-
-  if (!companyLoading && !company) {
-    navigate('/onboarding');
-    return null;
-  }
-
-  const formatCurrency = (value: number | null | undefined) => {
-    if (value === null || value === undefined) return '--';
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
-  };
-
-  const toggleSelectAll = () => {
-    if (!employees) return;
-    if (selectedIds.length === employees.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(employees.map(e => e.id));
-    }
-  };
-
-  const toggleSelect = (id: string) => {
-    setSelectedIds(prev => 
-      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
-    );
-  };
-
-  const handleExitEditMode = () => {
-    setEditMode(false);
-    setSelectedIds([]);
-  };
-
-  const handleDelete = async () => {
+  const run = async (work: Promise<unknown>, message: string) => {
     try {
-      await bulkDeleteEmployees.mutateAsync(selectedIds);
-      toast({
-        title: 'Employees deleted',
-        description: `Successfully deleted ${selectedIds.length} employee(s).`,
-      });
-      setSelectedIds([]);
-      setEditMode(false);
-    } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'Failed to delete employees. They may have associated paystubs.',
-        variant: 'destructive',
-      });
+      await work;
+      toast({ title: message });
+      doneChoosing();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Nothing was changed', description: error.message });
     }
-    setDeleteDialogOpen(false);
   };
 
   return (
     <DashboardLayout>
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-4">
-          <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-            <Users className="h-6 w-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold">Employees</h1>
-            <p className="text-muted-foreground">Manage your employees and their YTD information</p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          {editMode ? (
-            <>
-              <Button 
-                variant="destructive" 
-                size="sm" 
-                disabled={selectedIds.length === 0}
-                onClick={() => setDeleteDialogOpen(true)}
-              >
-                <Trash2 className="mr-2 h-4 w-4" />
-                Delete ({selectedIds.length})
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleExitEditMode}>
-                <X className="mr-2 h-4 w-4" />
-                Cancel
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => setEditMode(true)}>
-                <Pencil className="mr-2 h-4 w-4" /> Edit
-              </Button>
-              <Button onClick={() => navigate('/import')}>
-                <Upload className="mr-2 h-4 w-4" /> Import from PDF
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
+      <PageTitle
+        title="People"
+        actions={choosing ? (
+          <>
+            <Button variant="outline" onClick={doneChoosing}>Cancel</Button>
+            <Button variant="outline" disabled={chosen.length === 0} onClick={() => run(
+              Promise.all(chosen.map((id) => updateEmployee.mutateAsync({ id, is_active: false }))),
+              'They’re off the payday list, and their stubs are kept',
+            )}>Take off payday</Button>
+            <Button variant="destructive" disabled={chosen.length === 0} onClick={() => setConfirming(true)}>Delete</Button>
+          </>
+        ) : (
+          <>
+            {!!employees?.length && <Button variant="outline" onClick={() => setChoosing(true)}>Remove people</Button>}
+            <Button onClick={() => setAdding(true)}><UserPlus /> Add someone</Button>
+          </>
+        )}
+      >
+        Everyone you pay, and what they’ve earned this year. Open someone to change their rate or enter totals from before.
+      </PageTitle>
 
-      <main className="max-w-6xl">
-        <Card>
-          <CardHeader>
-            <CardTitle>All Employees</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="space-y-2">
-                {[1, 2, 3].map(i => <Skeleton key={i} className="h-12" />)}
-              </div>
-            ) : !employees?.length ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p>No employees yet</p>
-                <p className="text-sm mb-4">Upload a PDF to import employees</p>
-                <Button onClick={() => navigate('/import')}>
-                  <Upload className="mr-2 h-4 w-4" /> Import Employees
-                </Button>
-              </div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {editMode && (
-                      <TableHead className="w-12">
-                        <Checkbox 
-                          checked={selectedIds.length === employees.length}
-                          onCheckedChange={toggleSelectAll}
-                        />
-                      </TableHead>
-                    )}
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Department</TableHead>
-                    <TableHead className="text-right">YTD Gross</TableHead>
-                    <TableHead>Status</TableHead>
-                    {!editMode && <TableHead className="text-right">Actions</TableHead>}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {employees.map(emp => (
-                    <TableRow 
-                      key={emp.id} 
-                      className={`${editMode ? '' : 'cursor-pointer hover:bg-muted/50'} ${selectedIds.includes(emp.id) ? 'bg-muted/50' : ''}`}
-                      onClick={() => !editMode && navigate(`/employees/${emp.id}`)}
-                    >
-                      {editMode && (
-                        <TableCell onClick={e => e.stopPropagation()}>
-                          <Checkbox 
-                            checked={selectedIds.includes(emp.id)}
-                            onCheckedChange={() => toggleSelect(emp.id)}
-                          />
-                        </TableCell>
-                      )}
-                      <TableCell className="font-medium">
-                        {emp.first_name} {emp.last_name}
-                      </TableCell>
-                      <TableCell>{emp.email || '--'}</TableCell>
-                      <TableCell>{emp.department || '--'}</TableCell>
-                      <TableCell className="text-right font-medium">
-                        {formatCurrency(ytdData?.[emp.id])}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={emp.is_active ? 'default' : 'secondary'}>
-                          {emp.is_active ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </TableCell>
-                      {!editMode && (
-                        <TableCell className="text-right">
-                          <Button 
-                            variant="ghost" 
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/employees/${emp.id}`);
-                            }}
-                          >
-                            <Eye className="h-4 w-4 mr-1" /> View
-                          </Button>
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-      </main>
+      {isLoading ? (
+        <div className="space-y-2">{[1, 2, 3].map((row) => <Skeleton key={row} className="h-16" />)}</div>
+      ) : (
+        <ul className="border-b">
+          {(employees || []).map((person) => {
+            const total = totals.get(person.id);
+            const text = (
+              <>
+                <span className="min-w-0">
+                  <span className="block truncate text-lg font-bold">{person.first_name} {person.last_name}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {[person.pay_rate ? `${money(person.pay_rate)} an hour` : 'No hourly rate yet', person.state, person.department].filter(Boolean).join(', ')}
+                    {person.is_active === false && ', off payday'}
+                  </span>
+                </span>
+                <span className="text-right text-lg font-bold">
+                  {money(total?.date.startsWith(year) ? total.ytd_gross_pay : 0)}
+                  <span className="block text-sm font-normal text-muted-foreground">this year</span>
+                </span>
+              </>
+            );
+            const look = cn('-mx-3 flex min-h-[4.5rem] items-center justify-between gap-4 border-t px-3 py-2 transition hover:bg-accent', chosen.includes(person.id) && 'bg-accent');
+            return (
+              <li key={person.id}>
+                {choosing ? (
+                  <label className={cn(look, 'cursor-pointer')}>
+                    <Checkbox checked={chosen.includes(person.id)} onCheckedChange={() => toggle(person.id)} />
+                    <span className="flex min-w-0 flex-1 items-center justify-between gap-4">{text}</span>
+                  </label>
+                ) : <Link className={look} to={`/employees/${person.id}`}>{text}</Link>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {!isLoading && !employees?.length && <p className="py-6 text-lg">Nobody here yet. Add someone, or upload a spreadsheet and they’re added for you.</p>}
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+      <p className="mt-6 flex flex-wrap gap-x-6">
+        <Link className="flex h-11 items-center font-semibold text-pen hover:underline" to="/generate">Upload a spreadsheet</Link>
+        <Link className="flex h-11 items-center font-semibold text-pen hover:underline" to="/import">Bring in totals from an old PDF</Link>
+      </p>
+
+      <AddPerson open={adding} onOpenChange={setAdding} usualState={company?.state} />
+
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {selectedIds.length} employee(s)?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {chosen.length === 1 ? 'this person' : `these ${chosen.length} people`} and all their stubs?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the selected employees and remove their data from the system.
+              Their stubs and yearly totals go too, and nothing brings them back. If someone only stopped working for you, take them off payday instead, since you may need their records.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            <AlertDialogCancel>Keep them</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground"
+              onClick={() => run(removePeople.mutateAsync(chosen), 'Deleted')}
             >
-              Delete
+              Delete with their stubs
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

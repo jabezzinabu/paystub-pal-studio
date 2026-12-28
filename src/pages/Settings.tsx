@@ -6,14 +6,14 @@ import { z } from 'zod';
 import { useAuth } from '@/lib/auth';
 import { useCompany, useUpdateCompany } from '@/hooks/useCompany';
 import { supabase } from '@/integrations/supabase/client';
-import { DashboardLayout } from '@/components/layouts/DashboardLayout';
+import { DashboardLayout, PageTitle } from '@/components/layouts/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { Building2, Upload, Loader2, Settings as SettingsIcon, Image } from 'lucide-react';
+import { Building2, Upload, Loader2 } from 'lucide-react';
 
 const companySchema = z.object({
   name: z.string().min(1, 'Company name is required'),
@@ -138,32 +138,23 @@ export default function Settings() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-3xl mx-auto">
-        <div className="flex items-center gap-4 mb-8">
-          <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-            <SettingsIcon className="h-6 w-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold">Settings</h1>
-            <p className="text-muted-foreground">Manage your company profile and preferences</p>
-          </div>
-        </div>
+      <div className="max-w-3xl">
+        <PageTitle title="Settings">Your company details go on every stub.</PageTitle>
 
         <Tabs defaultValue="company" className="space-y-6">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="company">Company Profile</TabsTrigger>
-            <TabsTrigger value="branding">Branding</TabsTrigger>
+            <TabsTrigger value="company">Company</TabsTrigger>
+            <TabsTrigger value="branding">Logo</TabsTrigger>
           </TabsList>
 
           <TabsContent value="company">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5" />
-                  Company Information
+                <CardTitle>
+                  Company details
                 </CardTitle>
                 <CardDescription>
-                  This information will appear on all paystubs
+                  Shown on every stub, apart from the second address line
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -220,9 +211,8 @@ export default function Settings() {
           <TabsContent value="branding">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Image className="h-5 w-5" />
-                  Company Logo
+                <CardTitle>
+                  Company logo
                 </CardTitle>
                 <CardDescription>
                   Your logo is saved here, but it isn’t printed on stubs yet
