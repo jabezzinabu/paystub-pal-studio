@@ -401,6 +401,54 @@ export type Database = {
           },
         ]
       }
+      pdf_reads: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdf_reads_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdf_unlimited_companies: {
+        Row: {
+          company_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+        }
+        Update: {
+          company_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdf_unlimited_companies_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           company_id: string | null
@@ -486,6 +534,13 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      start_pdf_read: {
+        Args: { _company_id: string }
+        Returns: {
+          outcome: string
+          read_id: string
+        }[]
       }
     }
     Enums: {
