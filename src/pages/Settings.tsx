@@ -154,7 +154,7 @@ export default function Settings() {
                   Company details
                 </CardTitle>
                 <CardDescription>
-                  Shown on every stub, apart from the second address line
+                  Shown on every stub
                 </CardDescription>
               </CardHeader>
               <CardContent>
