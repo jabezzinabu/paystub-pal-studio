@@ -69,9 +69,12 @@ serve(async (req) => {
     }
 
     // Counted before the AI is called. If the count can't be made, nothing is read.
-    const { data: read, error: readError } = await supabase
+    const { data: read, error: readError } = (await supabase
       .rpc('start_pdf_read', { _company_id: profile.company_id })
-      .single();
+      .single()) as {
+        data: { outcome: string; read_id?: string } | null;
+        error: { code?: string } | null;
+      };
     if (readError || !read) {
       console.error('Error counting PDF read:', readError?.code);
       return new Response(
