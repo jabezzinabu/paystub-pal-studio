@@ -75,7 +75,9 @@ function toDate(value: unknown): string {
     const date = XLSX.SSF.parse_date_code(value);
     return `${date.y}-${String(date.m).padStart(2, '0')}-${String(date.d).padStart(2, '0')}`;
   }
-  return String(value).trim();
+  const text = String(value).trim();
+  const american = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return american ? `${american[3]}-${american[1].padStart(2, '0')}-${american[2].padStart(2, '0')}` : text;
 }
 
 function toText(field: string, value: unknown): string {
@@ -121,7 +123,7 @@ export function readSheet(cells: unknown[][]): { rows: SheetRow[]; errors: Valid
       row[field] = value;
       if (!value) fail(field, `Missing required field: ${label(field)}`);
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-        fail(field, `Invalid date format for ${label(field)}. Use YYYY-MM-DD`);
+        fail(field, `Invalid date format for ${label(field)}. Use 2027-01-22 or 1/22/2027`);
       }
     });
 

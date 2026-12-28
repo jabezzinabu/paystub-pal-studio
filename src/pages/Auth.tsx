@@ -4,11 +4,11 @@ import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { StubSide } from '@/components/StubSide';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { GoogleIcon } from '@/components/GoogleIcon';
-import { FileText, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { z } from 'zod';
 
 const emailSchema = z.string().email('Please enter a valid email address');
@@ -21,7 +21,7 @@ export default function Auth() {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string; fullName?: string }>({});
   
-  const { signIn, signUp, signInWithGoogle, user, loading: authLoading } = useAuth();
+  const { signIn, signUp, signInWithGoogle, sendPasswordReset, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isNew = searchParams.has('new');
@@ -79,6 +79,20 @@ export default function Auth() {
     }
   };
 
+  const handleForgot = async () => {
+    if (!emailSchema.safeParse(email).success) {
+      setErrors({ email: 'Enter your email first, then tap Forgot password' });
+      return;
+    }
+    setErrors({});
+    setLoading(true);
+    const { error } = await sendPasswordReset(email);
+    setLoading(false);
+    toast(error
+      ? { variant: 'destructive', title: 'Could not send the email', description: 'Please try again in a minute.' }
+      : { title: 'Check your email', description: 'If that address has an account, a link to choose a new password is on its way.' });
+  };
+
   const handleGoogle = async () => {
     setLoading(true);
     const { error } = await signInWithGoogle();
@@ -119,7 +133,7 @@ export default function Auth() {
     } else {
       toast({
         title: 'Account created!',
-        description: 'Welcome to Paystub Buddy. Redirecting to dashboard...',
+        description: "If you're asked to confirm your email, use the link we sent.",
       });
     }
   };
@@ -133,25 +147,12 @@ export default function Auth() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md animate-fade-in">
-        <Link to="/" className="flex items-center justify-center gap-2 mb-8">
-          <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-            <FileText className="h-6 w-6 text-primary-foreground" />
-          </div>
-          <span className="text-2xl font-bold text-foreground">Paystub Buddy</span>
-        </Link>
-
-        <Card className="border shadow-lg">
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl">{isNew ? 'Create your employer account' : 'Welcome'}</CardTitle>
-            <CardDescription>
-              {isNew
-                ? 'For employers making stubs for wages they pay. No card needed.'
-                : 'Sign in to your account or create a new one'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+    <StubSide>
+            <Link to="/" className="text-lg font-extrabold tracking-tight">Paystub Buddy</Link>
+            <h1 className="mt-10">{isNew ? 'Your first payroll is free' : 'Welcome back'}</h1>
+            <p className="mb-7 mt-3 text-muted-foreground">
+              {isNew ? 'For employers making stubs for wages they pay. No card needed.' : 'Sign in to run a payday or find a stub.'}
+            </p>
             <Button
               type="button"
               variant="outline"
@@ -164,13 +165,13 @@ export default function Auth() {
             </Button>
             <div className="my-6 flex items-center gap-3">
               <div className="h-px flex-1 bg-border" />
-              <span className="text-xs text-muted-foreground">or use your email</span>
+              <span className="text-sm text-muted-foreground">or use your email</span>
               <div className="h-px flex-1 bg-border" />
             </div>
             <Tabs defaultValue={isNew ? 'signup' : 'signin'} className="w-full">
               <TabsList className="grid w-full grid-cols-2 mb-6">
-                <TabsTrigger value="signin">Sign In</TabsTrigger>
-                <TabsTrigger value="signup">Sign Up</TabsTrigger>
+                <TabsTrigger value="signin">Sign in</TabsTrigger>
+                <TabsTrigger value="signup">Create account</TabsTrigger>
               </TabsList>
 
               <TabsContent value="signin">
@@ -204,7 +205,10 @@ export default function Auth() {
                   </div>
                   <Button type="submit" className="w-full" disabled={loading}>
                     {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Sign In
+                    Sign in
+                  </Button>
+                  <Button type="button" variant="link" className="w-full" onClick={handleForgot} disabled={loading}>
+                    Forgot password?
                   </Button>
                 </form>
               </TabsContent>
@@ -212,11 +216,11 @@ export default function Auth() {
               <TabsContent value="signup">
                 <form onSubmit={handleSignUp} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="signup-name">Full Name</Label>
+                    <Label htmlFor="signup-name">Your name</Label>
                     <Input
                       id="signup-name"
                       type="text"
-                      placeholder="John Doe"
+                      placeholder="Your name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       className={errors.fullName ? 'border-destructive' : ''}
@@ -255,14 +259,11 @@ export default function Auth() {
                   </div>
                   <Button type="submit" className="w-full" disabled={loading}>
                     {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Create Account
+                    Create account
                   </Button>
                 </form>
               </TabsContent>
             </Tabs>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    </StubSide>
   );
 }

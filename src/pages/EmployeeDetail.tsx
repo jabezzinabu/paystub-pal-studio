@@ -13,10 +13,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { YtdEntryForm } from "@/components/YtdEntryForm";
 import { EmployeeEditForm } from "@/components/EmployeeEditForm";
-import { ArrowLeft, Plus, DollarSign, User, Calendar, Building, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Pencil, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { parsePayDate } from '@/lib/taxTables';
+import { usePaystubs } from '@/hooks/usePaystubs';
+import { useYtdTotals } from '@/hooks/useYtdTotals';
 
 export default function EmployeeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -24,7 +26,9 @@ export default function EmployeeDetail() {
   const { user, loading: authLoading } = useAuth();
   const { data: company, isLoading: companyLoading } = useCompany();
   const { data: employees } = useEmployees();
-  const { data: ytdImports, isLoading: ytdLoading } = useYtdImports(id);
+  const { data: ytdImports } = useYtdImports(id);
+  const { data: stubs } = usePaystubs(id);
+  const { totals, isLoading: ytdLoading } = useYtdTotals(id);
   const createYtdImport = useCreateYtdImport();
   const updateYtdImport = useUpdateYtdImport();
   const deleteYtdImport = useDeleteYtdImport();
@@ -52,8 +56,8 @@ export default function EmployeeDetail() {
   if (!employee) {
     return (
       <DashboardLayout>
-        <Button variant="ghost" onClick={() => navigate('/employees')} className="mb-6">
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to Employees
+        <Button variant="ghost" onClick={() => navigate('/employees')} className="-ml-4 mb-4">
+          <ArrowLeft className="mr-2 h-4 w-4" /> All people
         </Button>
         <p className="text-muted-foreground">Employee not found.</p>
       </DashboardLayout>
@@ -65,6 +69,8 @@ export default function EmployeeDetail() {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
   };
 
+  const current = id ? totals.get(id) : undefined;
+  // Only totals entered by hand or from a PDF can be edited. A stub's totals belong to the stub.
   const latestYtd = ytdImports?.[0];
   const editingYtd = editingYtdRecord ? ytdImports?.find(r => r.id === editingYtdRecord) : null;
 
@@ -85,7 +91,7 @@ export default function EmployeeDetail() {
       notes: data.notes,
     });
     setShowYtdForm(false);
-    toast({ title: 'YTD record created', description: 'The YTD values have been saved.' });
+    toast({ title: 'Totals saved', description: 'The next stub adds to them.' });
   };
 
   const handleYtdUpdate = async (data: any) => {
@@ -105,7 +111,7 @@ export default function EmployeeDetail() {
       notes: data.notes,
     });
     setEditingYtdRecord(null);
-    toast({ title: 'YTD record updated', description: 'The changes have been saved.' });
+    toast({ title: 'Totals updated', description: 'The changes have been saved.' });
   };
 
   const handleYtdDelete = async () => {
@@ -114,7 +120,7 @@ export default function EmployeeDetail() {
     try {
       await deleteYtdImport.mutateAsync(deletingYtdRecord);
       setDeletingYtdRecord(null);
-      toast({ title: 'YTD record deleted', description: 'The import has been removed.' });
+      toast({ title: 'Totals deleted', description: 'The next stub no longer counts them.' });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Error deleting record', description: error.message });
     }
@@ -130,24 +136,24 @@ export default function EmployeeDetail() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-5xl mx-auto">
-        <Button variant="ghost" onClick={() => navigate('/employees')} className="mb-6">
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to Employees
+      <div>
+        <Button variant="ghost" onClick={() => navigate('/employees')} className="-ml-4 mb-4">
+          <ArrowLeft className="mr-2 h-4 w-4" /> All people
         </Button>
 
         {/* Employee Header */}
-        <div className="flex items-start justify-between mb-8">
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-3xl font-bold">
+            <h1>
               {employee.first_name} {employee.last_name}
             </h1>
             <p className="text-muted-foreground mt-1">
-              {employee.job_title || 'No job title'} • {employee.department || 'No department'}
+              {[employee.job_title, employee.department].filter(Boolean).join(', ') || (employee.pay_rate ? `${formatCurrency(employee.pay_rate)} an hour` : 'Add their hourly rate with Edit')}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <Badge variant={employee.is_active ? "default" : "secondary"}>
-              {employee.is_active ? 'Active' : 'Inactive'}
+              {employee.is_active ? 'On payday' : 'Off payday'}
             </Badge>
             <Button variant="outline" size="sm" onClick={() => setShowEmployeeForm(true)}>
               <Pencil className="mr-2 h-4 w-4" /> Edit
@@ -159,7 +165,7 @@ export default function EmployeeDetail() {
         <Dialog open={showEmployeeForm} onOpenChange={setShowEmployeeForm}>
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Edit Employee: {employee.first_name} {employee.last_name}</DialogTitle>
+              <DialogTitle>Edit {employee.first_name} {employee.last_name}</DialogTitle>
             </DialogHeader>
             <EmployeeEditForm
               employee={employee}
@@ -172,8 +178,8 @@ export default function EmployeeDetail() {
 
         <Tabs defaultValue="ytd" className="space-y-6">
           <TabsList>
-            <TabsTrigger value="profile">Profile</TabsTrigger>
-            <TabsTrigger value="ytd">YTD Information</TabsTrigger>
+            <TabsTrigger value="ytd">Pay</TabsTrigger>
+            <TabsTrigger value="profile">Details</TabsTrigger>
           </TabsList>
 
           {/* Profile Tab */}
@@ -182,7 +188,7 @@ export default function EmployeeDetail() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <User className="h-4 w-4" /> Personal Information
+                    About them
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -191,11 +197,11 @@ export default function EmployeeDetail() {
                     <span>{employee.email || '--'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">SSN (Last 4)</span>
+                    <span className="text-muted-foreground">Last 4 digits of SSN</span>
                     <span>{employee.ssn_last_four ? `***-**-${employee.ssn_last_four}` : '--'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Employee ID</span>
+                    <span className="text-muted-foreground">Employee number</span>
                     <span>{employee.employee_id_number || '--'}</span>
                   </div>
                 </CardContent>
@@ -204,7 +210,7 @@ export default function EmployeeDetail() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <Building className="h-4 w-4" /> Address
+                    Address
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -219,7 +225,7 @@ export default function EmployeeDetail() {
                     </div>
                   )}
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">City, State ZIP</span>
+                    <span className="text-muted-foreground">City, state, ZIP</span>
                     <span>
                       {[employee.city, employee.state, employee.zip_code].filter(Boolean).join(', ') || '--'}
                     </span>
@@ -230,20 +236,20 @@ export default function EmployeeDetail() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <DollarSign className="h-4 w-4" /> Pay Information
+                    Pay
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Pay Rate</span>
+                    <span className="text-muted-foreground">Hourly rate</span>
                     <span>{formatCurrency(employee.pay_rate)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Pay Frequency</span>
+                    <span className="text-muted-foreground">Paid</span>
                     <span className="capitalize">{employee.pay_frequency?.replace('-', ' ') || '--'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Filing Status</span>
+                    <span className="text-muted-foreground">Filing status</span>
                     <span className="capitalize">{employee.filing_status?.replace(/_/g, ' ') || '--'}</span>
                   </div>
                 </CardContent>
@@ -252,12 +258,12 @@ export default function EmployeeDetail() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <Calendar className="h-4 w-4" /> Employment
+                    Employment
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Hire Date</span>
+                    <span className="text-muted-foreground">Hire date</span>
                     <span>{employee.hire_date ? format(parsePayDate(employee.hire_date), 'MMM d, yyyy') : '--'}</span>
                   </div>
                   <div className="flex justify-between">
@@ -265,7 +271,7 @@ export default function EmployeeDetail() {
                     <span>{employee.department || '--'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Job Title</span>
+                    <span className="text-muted-foreground">Job title</span>
                     <span>{employee.job_title || '--'}</span>
                   </div>
                 </CardContent>
@@ -275,25 +281,25 @@ export default function EmployeeDetail() {
 
           {/* YTD Tab */}
           <TabsContent value="ytd" className="space-y-6">
-            {/* Current YTD Values */}
+            
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-lg">Current YTD Values</CardTitle>
+                <CardTitle className="text-lg">Pay so far</CardTitle>
                 <div className="flex gap-2">
                   {latestYtd && (
                     <Button size="sm" variant="outline" onClick={() => setEditingYtdRecord(latestYtd.id)}>
-                      <Pencil className="mr-2 h-4 w-4" /> Edit Current
+                      <Pencil className="mr-2 h-4 w-4" /> Edit entered totals
                     </Button>
                   )}
                   <Dialog open={showYtdForm} onOpenChange={setShowYtdForm}>
                     <DialogTrigger asChild>
                       <Button size="sm">
-                        <Plus className="mr-2 h-4 w-4" /> Add YTD Record
+                        <Plus className="mr-2 h-4 w-4" /> Enter totals
                       </Button>
                     </DialogTrigger>
                     <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                       <DialogHeader>
-                        <DialogTitle>Add YTD Record for {employee.first_name} {employee.last_name}</DialogTitle>
+                        <DialogTitle>Enter totals for {employee.first_name} {employee.last_name}</DialogTitle>
                       </DialogHeader>
                       <YtdEntryForm
                         initialData={latestYtd ? {
@@ -316,47 +322,31 @@ export default function EmployeeDetail() {
               </CardHeader>
               <CardContent>
                 {ytdLoading ? (
-                  <p className="text-muted-foreground">Loading YTD data...</p>
-                ) : latestYtd ? (
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                    <div>
-                      <p className="text-sm text-muted-foreground">YTD Gross Pay</p>
-                      <p className="text-2xl font-bold">{formatCurrency(latestYtd.ytd_gross_pay)}</p>
+                  <p className="text-muted-foreground">Loading totals...</p>
+                ) : current ? (
+                  <>
+                    <p className="text-sm text-muted-foreground mb-4">As of {format(parsePayDate(current.date), 'MMM d, yyyy')}</p>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+                      {([
+                        ['Gross pay', current.ytd_gross_pay],
+                        ['Take-home pay', current.ytd_net_pay],
+                        ['Federal tax', current.ytd_federal_tax],
+                        ['State tax', current.ytd_state_tax],
+                        ['Social Security', current.ytd_social_security],
+                        ['Medicare', current.ytd_medicare],
+                      ] as const).map(([name, amount]) => (
+                        <div key={name}>
+                          <p className="text-sm text-muted-foreground">{name}</p>
+                          <p className="text-xl font-bold">{formatCurrency(amount)}</p>
+                        </div>
+                      ))}
                     </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Federal Tax</p>
-                      <p className="text-2xl font-bold">{formatCurrency(latestYtd.ytd_federal_tax)}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">State Tax</p>
-                      <p className="text-2xl font-bold">{formatCurrency(latestYtd.ytd_state_tax)}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">YTD Net Pay</p>
-                      <p className="text-2xl font-bold">{formatCurrency(latestYtd.ytd_net_pay)}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Social Security</p>
-                      <p className="text-lg font-semibold">{formatCurrency(latestYtd.ytd_social_security)}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Medicare</p>
-                      <p className="text-lg font-semibold">{formatCurrency(latestYtd.ytd_medicare)}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Local Tax</p>
-                      <p className="text-lg font-semibold">{formatCurrency(latestYtd.ytd_local_tax)}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Other Deductions</p>
-                      <p className="text-lg font-semibold">{formatCurrency(latestYtd.ytd_other_deductions)}</p>
-                    </div>
-                  </div>
+                  </>
                 ) : (
                   <div className="text-center py-8">
-                    <p className="text-muted-foreground mb-4">No YTD data available for this employee.</p>
+                    <p className="text-muted-foreground mb-4">No stubs yet. If you’ve already paid them this year, enter their totals so far.</p>
                     <Button onClick={() => setShowYtdForm(true)}>
-                      <Plus className="mr-2 h-4 w-4" /> Add YTD Record
+                      <Plus className="mr-2 h-4 w-4" /> Enter totals
                     </Button>
                   </div>
                 )}
@@ -367,7 +357,7 @@ export default function EmployeeDetail() {
             <Dialog open={!!editingYtdRecord} onOpenChange={(open) => !open && setEditingYtdRecord(null)}>
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>Edit YTD Record</DialogTitle>
+                  <DialogTitle>Edit these totals</DialogTitle>
                 </DialogHeader>
                 {editingYtd && (
                   <YtdEntryForm
@@ -391,10 +381,41 @@ export default function EmployeeDetail() {
               </DialogContent>
             </Dialog>
 
-            {/* YTD Import History */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">YTD Import History</CardTitle>
+                <CardTitle className="text-lg">Stubs</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {stubs && stubs.length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Pay date</TableHead>
+                        <TableHead className="text-right">Gross</TableHead>
+                        <TableHead className="text-right">Take-home</TableHead>
+                        <TableHead className="text-right">Gross that year</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {stubs.map((stub) => (
+                        <TableRow key={stub.id}>
+                          <TableCell>{format(parsePayDate(stub.pay_date), 'MMM d, yyyy')}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(stub.gross_pay)}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(stub.net_pay)}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(stub.ytd_gross_pay)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <p className="text-muted-foreground text-center py-4">No stubs made for them yet.</p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Totals entered by hand or from a PDF</CardTitle>
               </CardHeader>
               <CardContent>
                 {ytdImports && ytdImports.length > 0 ? (
@@ -441,7 +462,7 @@ export default function EmployeeDetail() {
                     </TableBody>
                   </Table>
                 ) : (
-                  <p className="text-muted-foreground text-center py-4">No import history available.</p>
+                  <p className="text-muted-foreground text-center py-4">None. Totals from your stubs are counted without this.</p>
                 )}
               </CardContent>
             </Card>
@@ -450,9 +471,9 @@ export default function EmployeeDetail() {
             <Dialog open={!!deletingYtdRecord} onOpenChange={(open) => !open && setDeletingYtdRecord(null)}>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Delete YTD Import</DialogTitle>
+                  <DialogTitle>Delete these totals?</DialogTitle>
                   <DialogDescription>
-                    Are you sure you want to delete this YTD import record? This action cannot be undone.
+                    The next stub won’t count them, and nothing brings them back.
                   </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>

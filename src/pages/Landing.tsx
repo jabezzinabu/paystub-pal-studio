@@ -1,318 +1,371 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { EMPLOYEE_LIMIT, MONTHLY_PRICE, SUPPORT_EMAIL } from '@/lib/plan';
-import { MAX_HOURS, SAMPLE_CREW, SAMPLE_PERIOD, sampleStub, toHours } from '@/lib/sampleCrew';
+import { HoursBox } from '@/components/HoursBox';
+import { PaperStub, money, shortDate } from '@/components/PaperStub';
+import { PublicFooter } from '@/components/PublicFooter';
+import { Button } from '@/components/ui/button';
+import { useSeen } from '@/hooks/useSeen';
+import { addDays } from '@/lib/payday';
+import { EMPLOYEE_LIMIT, MONTHLY_PRICE } from '@/lib/plan';
+import { MAX_HOURS, SAMPLE_CREW, sampleFigures, sampleStub, toHours } from '@/lib/sampleCrew';
 import { getSupportedStates } from '@/lib/taxCalculator';
-import './landing.css';
+import { cn } from '@/lib/utils';
 
 const STATES = getSupportedStates();
-const money = (amount: number) => amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const FIRST_PAYDAY = { pay_period_start: '2027-01-04', pay_period_end: '2027-01-17', pay_date: '2027-01-22' };
+const COMPANY = 'Sample Cleaning Co.';
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const STEPS = [
+function StartFree({ className }: { className?: string }) {
+  return <Button size="lg" className={className} asChild><Link to="/auth?new=1">Run your first payroll free</Link></Button>;
+}
+
+/** The real payday screen in small: type hours, and the stub works itself out. */
+function TryIt() {
+  const crew = SAMPLE_CREW.slice(0, 3);
+  const [hours, setHours] = useState(['', '72', '64']);
+  const [state, setState] = useState('TX');
+  const [picked, setPicked] = useState(0);
+  const demo = useRef<number>();
+
+  // Types the first person's hours in, until the visitor takes over
+  useEffect(() => {
+    if (calm()) {
+      setHours((now) => ['80', ...now.slice(1)]);
+      return;
+    }
+    let typed = 0;
+    const start = window.setTimeout(() => {
+      demo.current = window.setInterval(() => {
+        typed += 8;
+        setHours((now) => [String(typed), ...now.slice(1)]);
+        if (typed >= 80) window.clearInterval(demo.current);
+      }, 130);
+    }, 1000);
+    demo.current = start;
+    return () => {
+      window.clearTimeout(start);
+      window.clearInterval(demo.current);
+    };
+  }, []);
+
+  const takeOver = () => {
+    window.clearTimeout(demo.current);
+    window.clearInterval(demo.current);
+  };
+
+  const workers = crew.map((worker, index) => ({ ...worker, hours: toHours(hours[index]) }));
+  const shown = workers[picked];
+
+  return (
+    <div className="w-full max-w-[470px]" onPointerDown={takeOver} onKeyDown={takeOver}>
+      <div className="mx-3.5 rounded-t-2xl bg-background px-4 pb-4 pt-3 sm:px-6">
+        <div className="flex items-center justify-between gap-3 pb-1">
+          <p className="whitespace-nowrap font-bold">Try it: type hours</p>
+          <select
+            id="sample-state" aria-label="State they work in" value={state} onChange={(e) => setState(e.target.value)}
+            className="h-11 min-w-0 max-w-36 rounded-lg bg-transparent text-right font-semibold text-pen"
+          >
+            {STATES.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+          </select>
+        </div>
+        {workers.map((worker, index) => (
+          <div key={worker.name} className={cn('-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-1.5 transition-colors', index === picked && 'bg-accent')}>
+            <button type="button" className="min-h-11 min-w-0 flex-1 text-left leading-tight" aria-pressed={index === picked} onClick={() => setPicked(index)}>
+              <span className="block truncate font-bold">{worker.name}</span>
+              <span className="text-sm text-muted-foreground">{money(worker.rate)} an hour</span>
+            </button>
+            <HoursBox
+              id={`sample-hours-${index}`} name={worker.name} value={hours[index]} onFocus={() => setPicked(index)}
+              onChange={(text) => {
+                setPicked(index);
+                setHours(hours.map((other, i) => (i === index ? (Number(text) > MAX_HOURS ? String(MAX_HOURS) : text) : other)));
+              }}
+            />
+          </div>
+        ))}
+      </div>
+      <PaperStub
+        printKey={shown.name} sample name={shown.name} company={COMPANY} {...FIRST_PAYDAY}
+        figures={sampleFigures(shown, state, [])} stateTaxMissing={sampleStub(shown, state).state === null}
+      />
+    </div>
+  );
+}
+
+const YEAR = [
   {
-    title: 'Fill in one spreadsheet',
-    text: 'Download the template and add a row for each employee: hours, pay rate, state and pay dates. Excel and Google Sheets both work.',
+    paydays: 0, hours: 80,
+    title: 'Dana works 80 hours. You type 80.',
+    text: 'The pay and the tax fill in. You look it over, and Dana’s stub is done.',
   },
   {
-    title: 'Check the taxes',
-    text: 'Leave the tax columns blank and we work them out. You see every row before a single stub is made, and any amount you type in stays.',
+    paydays: 1, hours: 76,
+    title: 'Two weeks later, you type 76.',
+    text: 'That’s all. January’s totals are already in the yellow column, and this check adds to them.',
   },
   {
-    title: 'Hand out the stubs',
-    text: 'Get a PDF stub for each person, one at a time or all together in a zip file. Next payday, the year-to-date totals pick up where these left off.',
+    paydays: 24, hours: 78,
+    title: 'By Christmas Eve, nobody has added anything up.',
+    text: 'Many stub websites leave the yearly totals to you, for every person, every payday. Here they carry over by themselves.',
   },
 ];
 
-const CHOICES = [
-  {
-    name: 'A pay stub website',
-    points: [
-      'Usually charges for every stub',
-      'Some delete your details afterward, so you type the crew in again',
-      'You work out and enter each person’s year-to-date totals',
-    ],
-  },
-  {
-    name: 'Paystub Buddy',
-    ours: true,
-    points: [
-      'One flat price for the whole crew',
-      'Remembers your employees from one payday to the next',
-      'Carries each person’s year-to-date totals forward for you',
-    ],
-  },
-  {
-    name: 'A full payroll service',
-    points: [
-      'Charges a base price plus a fee for each person',
-      'Remembers your employees and their totals',
-      'Files and pays your taxes too. Worth it if you want that done for you',
-    ],
-  },
-];
+/** Three paydays, one stub. The yearly column grows as you scroll. */
+function YearAddsUp() {
+  const [at, setAt] = useState(0);
+  const steps = useRef<Array<HTMLLIElement | null>>([]);
 
-// What 10 employees cost in a month with two paydays. List prices read on the companies' own pages in late
-// December 2026: Patriot Basic $17 + $4 each, Gusto Simple $49 + $6 each, QuickBooks Workforce Payroll $50 + $7 each,
-// EzPayStubs $6.99 a stub on orders of 10 to 49 (20 stubs is $139.80). Recheck them before each update of this page.
-const CREW_OF_TEN = [
-  { name: 'Paystub Buddy', price: MONTHLY_PRICE, ours: true },
-  { name: 'Patriot Basic Payroll', price: 57 },
-  { name: 'Gusto Simple', price: 109 },
-  { name: 'QuickBooks Workforce Payroll', price: 120 },
-  { name: 'EzPayStubs, 20 stubs', price: 140 },
-];
-const HIGHEST = Math.max(...CREW_OF_TEN.map(({ price }) => price));
+  useEffect(() => {
+    const watcher = new IntersectionObserver((entries) => {
+      entries.filter((entry) => entry.isIntersecting).forEach((entry) => setAt(steps.current.indexOf(entry.target as HTMLLIElement)));
+    }, { rootMargin: '-58% 0px -40% 0px' });
+    steps.current.forEach((step) => step && watcher.observe(step));
+    return () => watcher.disconnect();
+  }, []);
 
-const SAFEGUARDS = [
-  {
-    title: 'Your records stay yours',
-    text: 'Only someone signed in to your company can open its employees and stubs. We never ask for bank details or a full Social Security number.',
-  },
-  {
-    title: 'You approve every tax amount',
-    text: 'Federal tax follows the method in IRS Publication 15-T. State tax follows each state’s own withholding rules, and the app tells you when a state hasn’t released its new figures yet.',
-  },
-  {
-    title: 'Made only for employers',
-    text: 'You set up a company first, and its name is on every stub. Paystub Buddy isn’t for making proof of income for yourself, and using it that way is fraud.',
-  },
+  const { paydays, hours } = YEAR[at];
+  const later = (date: string) => addDays(date, paydays * 14);
+
+  return (
+    <section id="why" className="px-4 pb-10 pt-16 md:px-8 md:pt-28">
+      <div className="mx-auto max-w-6xl">
+        <h2 className="max-w-3xl text-[clamp(2rem,4.6vw,3.5rem)] font-extrabold leading-[1.04] tracking-[-0.03em]">
+          Next payday already knows this one
+        </h2>
+        <div className="mt-8 grid lg:grid-cols-[1fr_1.05fr] lg:gap-16">
+          <div className="sticky top-2 z-[1] h-fit self-start rounded-3xl bg-canary px-1.5 pb-1 pt-6 lg:order-last lg:top-24 lg:px-8 lg:pb-8 lg:pt-12">
+            <div className="mx-auto max-w-[470px]">
+              <PaperStub
+                printKey="year" brief sample name={SAMPLE_CREW[0].name} company={COMPANY}
+                pay_period_start={later(FIRST_PAYDAY.pay_period_start)} pay_period_end={later(FIRST_PAYDAY.pay_period_end)} pay_date={later(FIRST_PAYDAY.pay_date)}
+                figures={sampleFigures({ ...SAMPLE_CREW[0], hours }, 'TX', Array.from({ length: paydays }, (_, index) => (index % 3 === 1 ? 76 : 80)))}
+              />
+            </div>
+          </div>
+          <ol>
+            {YEAR.map((step, index) => (
+              <li
+                key={step.title} ref={(element) => { steps.current[index] = element; }}
+                className={cn('flex min-h-[44vh] flex-col justify-center py-8 transition-opacity duration-300 lg:min-h-[58vh]', index !== at && 'opacity-35')}
+              >
+                <p className="text-lg font-bold text-pen">{shortDate(addDays(FIRST_PAYDAY.pay_date, step.paydays * 14))}</p>
+                <h3 className="mt-1 max-w-md text-[clamp(1.5rem,2.6vw,2.125rem)] font-extrabold leading-tight tracking-tight">{step.title}</h3>
+                <p className="mt-3 max-w-md text-lg text-muted-foreground">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Everyone's stub comes out of one slot when it scrolls into view. */
+function EveryonesStub() {
+  const [ref, seen] = useSeen<HTMLDivElement>();
+
+  return (
+    <section className="overflow-hidden bg-primary px-4 pt-16 text-primary-foreground md:px-8 md:pt-24">
+      <div className="mx-auto max-w-6xl">
+        <h2 className="max-w-3xl text-[clamp(2rem,4.6vw,3.5rem)] font-extrabold leading-[1.04] tracking-[-0.03em]">
+          One button, and everyone’s stub is ready
+        </h2>
+        <p className="mt-4 max-w-xl text-lg text-white/75">
+          Download them together or one at a time, as PDFs to print or send. If your hours already live in Excel or Google Sheets, upload that instead of typing.
+        </p>
+        <div ref={ref} className="relative mt-12">
+          <div className="relative z-[1] h-4 rounded-full bg-canary" />
+          <div className="grid grid-cols-2 gap-3 overflow-hidden px-3 pb-14 sm:gap-5 lg:grid-cols-4">
+            {SAMPLE_CREW.map((worker, index) => {
+              const stub = sampleStub(worker, 'TX');
+              return (
+                <div
+                  key={worker.name} style={{ transitionDelay: `${index * 160}ms` }}
+                  className={cn('tear px-4 pb-7 pt-6 transition-transform duration-700 [transition-timing-function:steps(14)] sm:px-5', !seen && '-translate-y-[105%]')}
+                >
+                  <p className="truncate font-bold">{worker.name}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{worker.hours} hours</p>
+                  <p className="mt-5 border-t-2 border-foreground pt-2 text-sm">Take-home</p>
+                  <p className="text-xl font-extrabold tracking-tight">{money(stub.net)}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// List prices read on the companies' own pages in late December 2026. Recheck them before each update of this page.
+const RIVALS = [
+  { name: 'Patriot Basic Payroll', base: 17, each: 4 },
+  { name: 'Gusto Simple', base: 49, each: 6 },
+  { name: 'QuickBooks Workforce Payroll', base: 50, each: 7 },
+];
+const HIGHEST = 50 + 7 * EMPLOYEE_LIMIT;
+
+function Price() {
+  const [people, setPeople] = useState(10);
+  const [ref, seen] = useSeen<HTMLDivElement>();
+  const bars = [
+    { name: 'Paystub Buddy', price: MONTHLY_PRICE, ours: true },
+    ...RIVALS.map(({ name, base, each }) => ({ name, price: base + each * people, ours: false })),
+  ];
+
+  return (
+    <section id="price" className="bg-accent px-4 py-16 md:px-8 md:py-28">
+      <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-2 lg:gap-20">
+        <div>
+          <h2 className="text-[clamp(2rem,4.6vw,3.5rem)] font-extrabold leading-[1.04] tracking-[-0.03em]">
+            ${MONTHLY_PRICE} a month. Not ${MONTHLY_PRICE} a person.
+          </h2>
+          <p className="mt-4 max-w-lg text-lg text-muted-foreground">
+            Your first payroll is free. After that it’s ${MONTHLY_PRICE} a month for up to {EMPLOYEE_LIMIT} employees. We don’t ask for a card
+            to start, and you won’t be charged unless you choose to subscribe.
+          </p>
+          <StartFree className="mt-7" />
+        </div>
+        <div ref={ref}>
+          <label htmlFor="people" className="flex items-baseline justify-between gap-4 text-lg font-bold">
+            How many people do you pay? <output htmlFor="people" className="text-4xl font-extrabold tracking-tight text-pen">{people}</output>
+          </label>
+          <input
+            id="people" type="range" min={1} max={EMPLOYEE_LIMIT} value={people} onChange={(e) => setPeople(Number(e.target.value))}
+            className="mt-2 h-11 w-full cursor-pointer accent-pen"
+          />
+          <div className="mt-4 space-y-4">
+            {bars.map(({ name, price, ours }) => (
+              <div key={name}>
+                <div className={cn('flex justify-between gap-4 text-lg', ours && 'font-extrabold')}>
+                  <span>{name}</span><span className="font-bold">${price}<span className="text-sm font-normal text-muted-foreground"> a month</span></span>
+                </div>
+                <div className="mt-1 h-5 overflow-hidden rounded-full bg-white">
+                  <div
+                    className={cn('h-full rounded-full transition-[width] duration-500 ease-out', ours ? 'bg-canary' : 'bg-foreground')}
+                    style={{ width: seen ? `${(price / HIGHEST) * 100}%` : 0 }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-sm text-muted-foreground">
+            List prices from each company’s own site in late December 2026, before introductory offers. Gusto and QuickBooks also file and pay
+            your taxes, which we don’t do. Patriot Basic leaves the filing to you.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const FOR_YOU = [
+  'You pay hourly staff yourself',
+  'You or your bookkeeper already send in the payroll taxes',
+  'Everyone needs a proper stub, every payday',
+];
+const NOT_FOR_YOU = [
+  'You want taxes filed or wages deposited for you. A full payroll service does that',
+  'You only pay contractors',
+  'You want a stub for yourself. We only serve employers',
 ];
 
 const QUESTIONS = [
+  {
+    q: 'Can I rely on the tax amounts?',
+    a: 'Treat them as a worked-out draft that you approve. Federal tax follows the method in IRS Publication 15-T, and state tax follows each state’s own withholding rules. You type in the state tax yourself for Connecticut, Hawaii and Maryland, and for any check dated before 2027. Local taxes are yours to add.',
+  },
   {
     q: 'Does it file or pay my payroll taxes?',
     a: 'No. It works out what to take from each check and makes the stubs. You or your bookkeeper still send the money to the IRS and your state, and file the returns and W-2s.',
   },
   {
-    q: 'Can I rely on the tax amounts?',
-    a: 'Treat them as a worked-out draft that you approve. The federal amounts follow the IRS percentage method. For state tax you type in the amount yourself in Connecticut, Hawaii and Maryland, and for any check dated before 2027. Local taxes are yours to add.',
+    q: 'What if I’ve already paid people this year?',
+    a: 'Enter each person’s totals so far once. From then on, every payday adds to them.',
+  },
+  {
+    q: 'Who can see my crew’s pay?',
+    a: 'Only someone signed in to your company. We never ask for bank details or a full Social Security number.',
+  },
+  {
+    q: 'Can I make a stub as proof of income for myself?',
+    a: 'No. You set up a company first, its name is on every stub, and you confirm that you’re an employer paying those wages. Using a made-up stub as proof of income is fraud.',
   },
   {
     q: 'Do I have to give my employees pay stubs?',
     a: 'Most states ask employers to give some kind of pay statement, and a few ask for it on paper. Your state labor department has the rule for you.',
   },
-  {
-    q: 'What if I’ve already paid people this year?',
-    a: 'Type each person’s year-to-date totals into the spreadsheet once. From then on the app adds to them.',
-  },
 ];
-
-function SampleSheet() {
-  const [crew, setCrew] = useState(SAMPLE_CREW.map((worker) => ({ ...worker, text: String(worker.hours) })));
-  const [state, setState] = useState('TX');
-  const [picked, setPicked] = useState(0);
-  const stubs = crew.map((worker) => sampleStub(worker, state));
-  const stub = stubs[picked];
-
-  const lines: Array<[string, string]> = [
-    ['Federal tax', money(stub.federal)],
-    ['State tax', stub.state === null ? 'You type this in' : money(stub.state)],
-    ['Social Security', money(stub.socialSecurity)],
-    ['Medicare', money(stub.medicare)],
-  ];
-  if (stub.statePrograms > 0) lines.push(['State programs', money(stub.statePrograms)]);
-
-  return (
-    <div className="lp-demo">
-      <div className="lp-sheet">
-        <div className="lp-sheet-top">
-          <p>Change the hours and see the pay</p>
-          <label>
-            State
-            <select id="sample-state" value={state} onChange={(e) => setState(e.target.value)}>
-              {STATES.map(({ code, name }) => (
-                <option key={code} value={code}>{name}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <table>
-          <thead>
-            <tr><th>Employee</th><th>Hours</th><th className="lp-wide">Rate</th><th>Taxes</th><th>Take-home</th></tr>
-          </thead>
-          <tbody>
-            {crew.map((worker, index) => (
-              <tr key={worker.name} className={index === picked ? 'lp-picked' : undefined}>
-                <td>
-                  <button type="button" aria-pressed={index === picked} onClick={() => setPicked(index)}>
-                    {worker.name}
-                  </button>
-                </td>
-                <td>
-                  <input
-                    id={`sample-hours-${index}`}
-                    aria-label={`Hours for ${worker.name}`}
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={MAX_HOURS}
-                    step={0.5}
-                    value={worker.text}
-                    onFocus={() => setPicked(index)}
-                    onChange={(e) => {
-                      const text = e.target.value;
-                      setCrew(crew.map((other, i) => (i === index ? { ...other, text, hours: toHours(text) } : other)));
-                    }}
-                  />
-                </td>
-                <td className="lp-wide">{money(worker.rate)}</td>
-                <td>{money(stubs[index].taxes)}</td>
-                <td><strong>{money(stubs[index].net)}</strong></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="lp-note">
-          Made-up crew, paid every two weeks, filing as single. Up to {MAX_HOURS} hours here. The app also takes overtime, bonuses and deductions.
-        </p>
-      </div>
-
-      <div className="lp-stub" aria-live="polite">
-        <div className="lp-stub-head">
-          <div>
-            <strong>Sample Cleaning Co.</strong>
-            <span>Earnings statement</span>
-          </div>
-          <span className="lp-sample">Sample</span>
-        </div>
-        <dl>
-          <div><dt>Employee</dt><dd>{stub.name}</dd></div>
-          <div><dt>Pay period</dt><dd>{SAMPLE_PERIOD.start} to {SAMPLE_PERIOD.end}</dd></div>
-          <div><dt>Pay date</dt><dd>{SAMPLE_PERIOD.payDateLabel}</dd></div>
-        </dl>
-        <dl>
-          <div><dt>{stub.hours} hours at {money(stub.rate)}</dt><dd>{money(stub.gross)}</dd></div>
-          {lines.map(([name, amount]) => (
-            <div key={name}><dt>{name}</dt><dd>{amount}</dd></div>
-          ))}
-        </dl>
-        <div className="lp-net"><span>{stub.state === null ? 'Before state tax' : 'Take-home pay'}</span><strong>{money(stub.net)}</strong></div>
-      </div>
-    </div>
-  );
-}
 
 export default function Landing() {
   return (
-    <div className="lp">
-      <header className="lp-band lp-nav">
-        <a className="lp-logo" href="#top">Paystub Buddy</a>
-        <nav>
-          <a href="#why">Why us</a>
-          <a href="#how">How it works</a>
-          <a href="#price">Price</a>
-          <Link to="/auth">Sign in</Link>
-        </nav>
+    <div className="overflow-x-clip">
+      <header className="bg-canary px-4 md:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 py-3">
+          <a href="#top" className="text-lg font-extrabold tracking-tight">Paystub Buddy</a>
+          <nav className="flex items-center gap-1 font-semibold sm:gap-5">
+            <a className="hidden h-11 items-center hover:underline sm:flex" href="#why">Why us</a>
+            <a className="flex h-11 items-center px-2 hover:underline" href="#price">Price</a>
+            <Link className="flex h-11 items-center px-2 hover:underline" to="/auth">Sign in</Link>
+          </nav>
+        </div>
       </header>
 
       <main id="top">
-        <section className="lp-band lp-hero">
-          <div className="lp-pitch">
-            <h1>Pay stubs for your whole crew, from one spreadsheet</h1>
-            <p>
-              You enter the hours. Paystub Buddy works out the tax for you to check, makes everyone’s stub, and carries
-              their year-to-date totals to the next payday. One flat price, with no fee per person.
-            </p>
-            <Link className="lp-cta" to="/auth?new=1">Run your first payroll free</Link>
-            <p className="lp-small">For employers with up to {EMPLOYEE_LIMIT} employees. No card needed.</p>
-          </div>
-          <SampleSheet />
-        </section>
-
-        <section className="lp-band lp-why" id="why">
-          <h2>No fee per person. No starting over every payday.</h2>
-          <div className="lp-choices">
-            {CHOICES.map(({ name, points, ours }) => (
-              <div key={name} className={ours ? 'lp-choice lp-mine' : 'lp-choice'}>
-                <h3>{name}</h3>
-                <ul>{points.map((point) => <li key={point}>{point}</li>)}</ul>
+        <section className="bg-canary px-4 pb-10 pt-6 md:px-8 md:pb-20 md:pt-10">
+          <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
+            <div>
+              <h1 className="!text-[clamp(2.75rem,6vw,4.875rem)] !leading-[0.96] !tracking-[-0.045em]">
+                <span className="block">Type the hours.</span> Hand out the pay stubs.
+              </h1>
+              <p className="mt-5 max-w-lg text-lg font-medium md:text-xl">
+                For small employers. We work out the tax for you to check, and remember everyone’s yearly totals. ${MONTHLY_PRICE} a month for
+                the whole crew, with no fee per person.
+              </p>
+              <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+                <StartFree />
+                <p className="font-medium">No card needed.</p>
               </div>
-            ))}
+            </div>
+            <div className="flex min-h-[640px] justify-center"><TryIt /></div>
           </div>
         </section>
 
-        <section className="lp-band lp-how" id="how">
-          <h2>Three steps every payday</h2>
-          <ol className="lp-steps">
-            {STEPS.map(({ title, text }) => (
-              <li key={title}><h3>{title}</h3><p>{text}</p></li>
-            ))}
-          </ol>
-        </section>
+        <YearAddsUp />
+        <EveryonesStub />
+        <Price />
 
-        <section className="lp-band lp-fit">
-          <div>
-            <h2>It’s for you if</h2>
-            <ul>
-              <li>You pay hourly staff yourself and already track their hours in a spreadsheet</li>
-              <li>You or your bookkeeper already send in the payroll taxes</li>
-              <li>You need a proper stub for everyone, without typing them one by one</li>
-            </ul>
-          </div>
-          <div>
-            <h2>Pick something else if</h2>
-            <ul>
-              <li>You want your taxes filed and paid for you, or wages sent by direct deposit. A full payroll service does that</li>
-              <li>You only pay contractors</li>
-              <li>You want a stub for yourself. We only serve employers</li>
-            </ul>
-          </div>
-        </section>
-
-        <section className="lp-band lp-price" id="price">
-          <div>
-            <h2>${MONTHLY_PRICE} a month for your whole crew</h2>
-            <p>
-              Your first payroll is free. After that it’s ${MONTHLY_PRICE} a month for up to {EMPLOYEE_LIMIT} employees.
-              We don’t ask for a card to start, and you won’t be charged unless you choose to subscribe.
-            </p>
-            <Link className="lp-cta" to="/auth?new=1">Run your first payroll free</Link>
-          </div>
-          <figure>
-            <figcaption>What a crew of 10 costs with two paydays a month</figcaption>
-            {CREW_OF_TEN.map(({ name, price, ours }) => (
-              <div key={name} className={ours ? 'lp-bar lp-ours' : 'lp-bar'}>
-                <span>{name}</span>
-                <strong>${price}</strong>
-                <i style={{ width: `${(price / HIGHEST) * 100}%` }} />
-              </div>
-            ))}
-            <p className="lp-note">
-              List prices from each company’s own site in late December 2026, before introductory offers. Gusto and QuickBooks
-              also file and pay your taxes, which we don’t do. Patriot Basic leaves the filing to you.
-            </p>
-          </figure>
-        </section>
-
-        <section className="lp-band">
-          <h2>Careful with your crew’s pay</h2>
-          <div className="lp-steps">
-            {SAFEGUARDS.map(({ title, text }) => (
-              <div key={title}><h3>{title}</h3><p>{text}</p></div>
-            ))}
+        <section className="px-4 py-16 md:px-8 md:py-28">
+          <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-2 lg:gap-20">
+            <div>
+              <h2 className="text-3xl font-extrabold tracking-tight">It’s for you if</h2>
+              <ul className="mt-4">{FOR_YOU.map((line) => <li key={line} className="border-t py-3 text-lg">{line}</li>)}</ul>
+              <h2 className="mt-10 text-3xl font-extrabold tracking-tight">Pick something else if</h2>
+              <ul className="mt-4">{NOT_FOR_YOU.map((line) => <li key={line} className="border-t py-3 text-lg">{line}</li>)}</ul>
+            </div>
+            <div>
+              <h2 className="mb-4 text-3xl font-extrabold tracking-tight">Before you start</h2>
+              {QUESTIONS.map(({ q, a }, index) => (
+                <details key={q} open={index === 0} className="group border-t">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-bold [&::-webkit-details-marker]:hidden">
+                    {q}<span aria-hidden className="text-2xl font-normal transition-transform group-open:rotate-45">+</span>
+                  </summary>
+                  <p className="max-w-prose pb-5 text-muted-foreground">{a}</p>
+                </details>
+              ))}
+            </div>
           </div>
         </section>
 
-        <section className="lp-band lp-last">
-          <h2>Before you start</h2>
-          <div className="lp-faq">
-            {QUESTIONS.map(({ q, a }) => (
-              <div key={q}><h3>{q}</h3><p>{a}</p></div>
-            ))}
-          </div>
-          <Link className="lp-cta" to="/auth?new=1">Run your first payroll free</Link>
+        <section className="bg-canary px-4 py-16 text-center md:py-24">
+          <h2 className="mx-auto max-w-3xl text-[clamp(2.25rem,5.6vw,4.25rem)] font-extrabold leading-none tracking-[-0.04em]">
+            See this payday’s stubs before you pay us anything
+          </h2>
+          <StartFree className="mt-8" />
         </section>
       </main>
-
-      <footer className="lp-band lp-foot">
-        <p>Paystub Buddy makes pay stubs for employers. It doesn’t file taxes, move money or give tax advice.
-          {SUPPORT_EMAIL && ' When you write to us, please leave out pay records and Social Security numbers.'}</p>
-        <nav>
-          <Link to="/privacy">Privacy</Link>
-          <Link to="/auth">Sign in</Link>
-          {SUPPORT_EMAIL && <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>}
-        </nav>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

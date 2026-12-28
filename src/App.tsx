@@ -7,7 +7,7 @@ import { AuthProvider } from "@/lib/auth";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Onboarding from "./pages/Onboarding";
-import Dashboard from "./pages/Dashboard";
+import Payday from "./pages/Payday";
 import Template from "./pages/Template";
 import Generate from "./pages/Generate";
 import Employees from "./pages/Employees";
@@ -16,6 +16,7 @@ import Settings from "./pages/Settings";
 import ImportPaystubs from "./pages/ImportPaystubs";
 import EmployeeDetail from "./pages/EmployeeDetail";
 import Privacy from "./pages/Privacy";
+import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -31,7 +32,7 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/onboarding" element={<Onboarding />} />
-            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/dashboard" element={<Payday />} />
             <Route path="/template" element={<Template />} />
             <Route path="/generate" element={<Generate />} />
             <Route path="/employees" element={<Employees />} />
@@ -39,6 +40,7 @@ const App = () => (
             <Route path="/history" element={<History />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/import" element={<ImportPaystubs />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

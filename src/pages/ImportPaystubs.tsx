@@ -5,7 +5,7 @@ import { useCompany } from '@/hooks/useCompany';
 import { useEmployees } from '@/hooks/useEmployees';
 import { useParsePdf, useBulkImport, type ExtractedEmployee, type ParsedPdfResult, type ImportMode } from '@/hooks/useImportPaystubs';
 import { useGenerateFromImport, type GenerationResult } from '@/hooks/useGenerateFromImport';
-import { DashboardLayout } from '@/components/layouts/DashboardLayout';
+import { DashboardLayout, PageTitle } from '@/components/layouts/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -222,7 +222,7 @@ export default function ImportPaystubs() {
         setStep('complete');
 
         if (results.errors.length === 0) {
-          toast({ title: 'Import successful', description: `Created ${results.created} employees, imported ${results.ytdImported} YTD records` });
+          toast({ title: 'Totals saved', description: `${results.created} new people, ${results.ytdImported} sets of totals` });
         } else {
           toast({ title: 'Import completed with errors', description: `${results.errors.length} error(s) occurred`, variant: 'destructive' });
         }
@@ -245,45 +245,24 @@ export default function ImportPaystubs() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-5xl mx-auto">
-        <div className="mb-6">
-          <Button variant="ghost" onClick={() => navigate('/employees')} className="mb-2">
-            <ArrowLeft className="w-4 h-4 mr-2" /> Back to Employees
-          </Button>
-          <h1 className="text-2xl font-bold">Import Payroll Data</h1>
-          <p className="text-muted-foreground">Upload a PDF from your payroll provider to extract data, import YTD totals, or generate paystubs</p>
-        </div>
-
-        {/* Progress Steps */}
-        <div className="flex items-center gap-2 mb-8">
-          {(['upload', 'processing', 'review', 'confirm', 'complete'] as Step[]).map((s, i) => (
-            <div key={s} className="flex items-center">
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-                step === s ? 'bg-primary text-primary-foreground' : 
-                ['upload', 'processing', 'review', 'confirm', 'complete'].indexOf(step) > i ? 'bg-primary/20 text-primary' : 
-                'bg-muted text-muted-foreground'
-              }`}>
-                {i + 1}
-              </div>
-              {i < 4 && <div className={`w-12 h-0.5 ${['upload', 'processing', 'review', 'confirm', 'complete'].indexOf(step) > i ? 'bg-primary' : 'bg-muted'}`} />}
-            </div>
-          ))}
-        </div>
+      <div>
+        <PageTitle title="Bring in totals from an old PDF">
+          Upload a payroll report from your last provider, and each person’s totals for the year come over for you to check.
+        </PageTitle>
 
         {/* Step: Upload */}
         {step === 'upload' && (
           <Card>
             <CardHeader>
-              <CardTitle>Upload Payroll PDF</CardTitle>
+              <CardTitle>Upload the PDF</CardTitle>
               <CardDescription>
-                Upload a PDF containing payroll data from systems like ADP, Paychex, or Gusto. 
-                The AI will extract employee information, current period amounts, and YTD totals automatically.
+                Works with reports from systems like ADP, Paychex or Gusto. AI reads the file, so check what it found.
                 New companies get 3 free PDF reads. Spreadsheet uploads have no limit.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <div
-                className="border-2 border-dashed rounded-lg p-12 text-center hover:border-primary transition-colors cursor-pointer"
+                className="cursor-pointer rounded-2xl border-2 border-dashed border-foreground p-12 text-center transition hover:bg-accent"
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
                 onClick={() => document.getElementById('pdf-input')?.click()}
@@ -307,9 +286,9 @@ export default function ImportPaystubs() {
         {step === 'processing' && (
           <Card>
             <CardContent className="py-12 text-center">
-              <Loader2 className="w-12 h-12 mx-auto mb-4 animate-spin text-primary" />
+              <Loader2 className="w-12 h-12 mx-auto mb-4 animate-spin text-foreground" />
               <h3 className="text-lg font-medium mb-2">Analyzing PDF with AI...</h3>
-              <p className="text-muted-foreground">Extracting employee data, pay period amounts, and YTD information from {fileName}</p>
+              <p className="text-muted-foreground">Finding each person, their pay and their totals for the year in {fileName}</p>
             </CardContent>
           </Card>
         )}
@@ -352,7 +331,7 @@ export default function ImportPaystubs() {
                     <div className="grid gap-1">
                       <Label htmlFor="ytd-mode" className="font-medium flex items-center gap-2 cursor-pointer">
                         <FileSpreadsheet className="w-4 h-4" />
-                        Import YTD Totals
+                        Totals for the year
                       </Label>
                       <p className="text-sm text-muted-foreground">
                         Import year-to-date totals directly (e.g., from a previous provider).
@@ -364,31 +343,31 @@ export default function ImportPaystubs() {
                     <div className="grid gap-1">
                       <Label htmlFor="period-mode" className="font-medium flex items-center gap-2 cursor-pointer">
                         <Calculator className="w-4 h-4" />
-                        Add to YTD
+                        Add one pay period
                       </Label>
                       <p className="text-sm text-muted-foreground">
-                        Add current period amounts to existing YTD records.
+                        Adds this report’s pay period to the totals already here.
                       </p>
                     </div>
                   </div>
                 </RadioGroup>
                 
                 {importMode === 'generate' && (
-                  <div className="mt-4 p-3 bg-primary/10 rounded-md">
+                  <div className="mt-4 p-3 bg-accent rounded-md">
                     <p className="text-sm">
-                      <strong>Generate Mode:</strong> We'll create paystub records and generate PDFs for each employee. 
+                      We’ll make a stub and a PDF for each person. 
                       You can calculate taxes using our built-in tax engine or use the extracted values.
                     </p>
                   </div>
                 )}
                 
                 {importMode === 'period' && (
-                  <div className="mt-4 p-3 bg-primary/10 rounded-md">
+                  <div className="mt-4 p-3 bg-accent rounded-md">
                     <p className="text-sm">
-                      <strong>Period Mode:</strong> Current period amounts from this report will be added to each employee's existing YTD totals.
+                      This report’s pay period is added to each person’s totals for the year.
                       {employees.filter(e => e.matched_employee_id && !e.existing_ytd).length > 0 && (
                         <span className="text-yellow-600 block mt-1">
-                          ⚠️ {employees.filter(e => e.matched_employee_id && !e.existing_ytd).length} employee(s) have no existing YTD records - they will start from $0.
+                          {employees.filter(e => e.matched_employee_id && !e.existing_ytd).length}  have no totals here yet, so they start from $0.
                         </span>
                       )}
                     </p>
@@ -426,7 +405,7 @@ export default function ImportPaystubs() {
               <CardDescription>
                 {importMode === 'generate' 
                   ? 'Review the generation settings and confirm to create paystubs with PDFs'
-                  : 'Review the import summary and set the effective date for YTD values'
+                  : 'Check the names, then set the date these totals are up to'
                 }
               </CardDescription>
             </CardHeader>
@@ -453,7 +432,7 @@ export default function ImportPaystubs() {
                   </>
                 )}
                 <div>
-                  <Label>{importMode === 'generate' ? 'Pay Date' : 'Import Date (YTD effective as of)'}</Label>
+                  <Label>{importMode === 'generate' ? 'Pay Date' : 'Totals are up to'}</Label>
                   <Input
                     type="date"
                     value={importDate}
@@ -480,11 +459,11 @@ export default function ImportPaystubs() {
                     <>
                       <li>• <strong>{employees.length}</strong> paystubs will be generated</li>
                       <li>• <strong>{employees.length}</strong> PDF documents will be created</li>
-                      <li>• YTD records will be updated automatically</li>
+                      <li>• Their totals for the year are updated</li>
                     </>
                   ) : (
                     <>
-                      <li>• <strong>{employees.length}</strong> YTD import records will be created</li>
+                      <li>• <strong>{employees.length}</strong> sets of totals will be saved</li>
                       <li>• <strong>{employees.reduce((acc, e) => acc + (e.adjustments?.length || 0), 0)}</strong> adjustments will be applied</li>
                     </>
                   )}
@@ -499,7 +478,7 @@ export default function ImportPaystubs() {
                   {(bulkImport.isPending || generateFromImport.isPending) ? (
                     <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing...</>
                   ) : importMode === 'generate' ? (
-                    <><Receipt className="w-4 h-4 mr-2" /> Generate Paystubs</>
+                    <><Receipt className="w-4 h-4 mr-2" /> Make the stubs</>
                   ) : (
                     <><CheckCircle className="w-4 h-4 mr-2" /> Confirm Import</>
                   )}
@@ -527,14 +506,14 @@ export default function ImportPaystubs() {
                   <div className="text-sm text-muted-foreground space-y-1 mb-6">
                     <p>Created {generationResults.employeesCreated} new employee(s)</p>
                     <p>Matched {generationResults.employeesUpdated} existing employee(s)</p>
-                    <p>Generated {generationResults.paystubs.length} paystub(s)</p>
-                    <p>Updated {generationResults.ytdRecordsCreated} YTD record(s)</p>
+                    <p>{generationResults.paystubs.length} stubs made</p>
+                    <p>{generationResults.ytdRecordsCreated} totals updated</p>
                   </div>
 
                   {/* PDF Download Links */}
                   {generationResults.paystubs.length > 0 && (
                     <div className="bg-muted/50 rounded-lg p-4 mb-6 max-w-md mx-auto">
-                      <h4 className="font-medium mb-3">Generated Paystubs</h4>
+                      <h4 className="font-medium mb-3">The stubs</h4>
                       <div className="space-y-2">
                         {generationResults.paystubs.map(paystub => (
                           <div key={paystub.id} className="flex items-center justify-between text-sm">
@@ -577,7 +556,7 @@ export default function ImportPaystubs() {
                   <div className="text-sm text-muted-foreground space-y-1 mb-6">
                     <p>Created {importResults.created} new employee(s)</p>
                     <p>Matched {importResults.updated} existing employee(s)</p>
-                    <p>Imported {importResults.ytdImported} YTD record(s)</p>
+                    <p>{importResults.ytdImported} totals saved</p>
                   </div>
 
                   {importResults.errors.length > 0 && (

@@ -69,12 +69,12 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
     <form onSubmit={handleSubmit} className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Personal Information</CardTitle>
+          <CardTitle className="text-lg">About them</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="first_name">First Name *</Label>
+              <Label htmlFor="first_name">First name</Label>
               <Input
                 id="first_name"
                 value={formData.first_name}
@@ -83,7 +83,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="last_name">Last Name *</Label>
+              <Label htmlFor="last_name">Last name</Label>
               <Input
                 id="last_name"
                 value={formData.last_name}
@@ -103,7 +103,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="employee_id_number">Employee ID</Label>
+              <Label htmlFor="employee_id_number">Employee number</Label>
               <Input
                 id="employee_id_number"
                 value={formData.employee_id_number}
@@ -113,7 +113,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="ssn_last_four">SSN (Last 4)</Label>
+              <Label htmlFor="ssn_last_four">Last 4 digits of their SSN</Label>
               <Input
                 id="ssn_last_four"
                 maxLength={4}
@@ -122,7 +122,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="hire_date">Hire Date</Label>
+              <Label htmlFor="hire_date">Hire date</Label>
               <Input
                 id="hire_date"
                 type="date"
@@ -136,7 +136,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Employment Details</CardTitle>
+          <CardTitle className="text-lg">Pay and job</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -149,7 +149,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="job_title">Job Title</Label>
+              <Label htmlFor="job_title">Job title</Label>
               <Input
                 id="job_title"
                 value={formData.job_title}
@@ -159,7 +159,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="pay_rate">Pay Rate</Label>
+              <Label htmlFor="pay_rate">Hourly rate</Label>
               <Input
                 id="pay_rate"
                 type="number"
@@ -169,51 +169,51 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="pay_frequency">Pay Frequency</Label>
+              <Label htmlFor="pay_frequency">Paid</Label>
               <Select value={formData.pay_frequency} onValueChange={(v) => handleChange('pay_frequency', v)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="weekly">Weekly</SelectItem>
-                  <SelectItem value="bi-weekly">Bi-Weekly</SelectItem>
-                  <SelectItem value="semi-monthly">Semi-Monthly</SelectItem>
-                  <SelectItem value="monthly">Monthly</SelectItem>
+                  <SelectItem value="weekly">Every week</SelectItem>
+                  <SelectItem value="bi-weekly">Every two weeks</SelectItem>
+                  <SelectItem value="semi-monthly">Twice a month</SelectItem>
+                  <SelectItem value="monthly">Once a month</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="filing_status">Filing Status</Label>
+              <Label htmlFor="filing_status">Filing status, from their W-4</Label>
               <Select value={formData.filing_status} onValueChange={(v) => handleChange('filing_status', v)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="single">Single</SelectItem>
-                  <SelectItem value="married_filing_jointly">Married Filing Jointly</SelectItem>
-                  <SelectItem value="married_filing_separately">Married Filing Separately</SelectItem>
-                  <SelectItem value="head_of_household">Head of Household</SelectItem>
+                  <SelectItem value="married_filing_jointly">Married, filing jointly</SelectItem>
+                  <SelectItem value="married_filing_separately">Married, filing separately</SelectItem>
+                  <SelectItem value="head_of_household">Head of household</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Status</Label>
+              <Label>Payday</Label>
               <Select value={formData.is_active ? 'active' : 'inactive'} onValueChange={(v) => handleChange('is_active', v === 'active')}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
+                  <SelectItem value="active">On payday</SelectItem>
+                  <SelectItem value="inactive">Off payday</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="federal_allowances">Federal Allowances</Label>
+              <Label htmlFor="federal_allowances">Federal allowances</Label>
               <Input
                 id="federal_allowances"
                 type="number"
@@ -222,7 +222,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="state_allowances">State Allowances</Label>
+              <Label htmlFor="state_allowances">State allowances</Label>
               <Input
                 id="state_allowances"
                 type="number"
@@ -240,7 +240,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="address_line1">Street Address</Label>
+            <Label htmlFor="address_line1">Street address</Label>
             <Input
               id="address_line1"
               value={formData.address_line1}
@@ -248,7 +248,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="address_line2">Address Line 2</Label>
+            <Label htmlFor="address_line2">Apartment or unit</Label>
             <Input
               id="address_line2"
               value={formData.address_line2}
@@ -276,7 +276,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="zip_code">ZIP Code</Label>
+              <Label htmlFor="zip_code">ZIP</Label>
               <Input
                 id="zip_code"
                 value={formData.zip_code}
@@ -292,7 +292,7 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
           Cancel
         </Button>
         <Button type="submit" disabled={isLoading}>
-          {isLoading ? 'Saving...' : 'Save Changes'}
+          {isLoading ? 'Saving...' : 'Save'}
         </Button>
       </div>
     </form>

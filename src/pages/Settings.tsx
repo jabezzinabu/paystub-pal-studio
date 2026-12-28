@@ -6,14 +6,14 @@ import { z } from 'zod';
 import { useAuth } from '@/lib/auth';
 import { useCompany, useUpdateCompany } from '@/hooks/useCompany';
 import { supabase } from '@/integrations/supabase/client';
-import { DashboardLayout } from '@/components/layouts/DashboardLayout';
+import { DashboardLayout, PageTitle } from '@/components/layouts/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { Building2, Upload, Loader2, Settings as SettingsIcon, Image } from 'lucide-react';
+import { Building2, Upload, Loader2 } from 'lucide-react';
 
 const companySchema = z.object({
   name: z.string().min(1, 'Company name is required'),
@@ -138,38 +138,29 @@ export default function Settings() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-3xl mx-auto">
-        <div className="flex items-center gap-4 mb-8">
-          <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-            <SettingsIcon className="h-6 w-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold">Settings</h1>
-            <p className="text-muted-foreground">Manage your company profile and preferences</p>
-          </div>
-        </div>
+      <div className="max-w-3xl">
+        <PageTitle title="Settings">Your company details go on every stub.</PageTitle>
 
         <Tabs defaultValue="company" className="space-y-6">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="company">Company Profile</TabsTrigger>
-            <TabsTrigger value="branding">Branding</TabsTrigger>
+            <TabsTrigger value="company">Company</TabsTrigger>
+            <TabsTrigger value="branding">Logo</TabsTrigger>
           </TabsList>
 
           <TabsContent value="company">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5" />
-                  Company Information
+                <CardTitle>
+                  Company details
                 </CardTitle>
                 <CardDescription>
-                  This information will appear on all paystubs
+                  Shown on every stub, apart from the second address line
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                   <div className="space-y-2">
-                    <Label htmlFor="name">Company Name *</Label>
+                    <Label htmlFor="name">Company name</Label>
                     <Input id="name" {...form.register('name')} />
                     {form.formState.errors.name && (
                       <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
@@ -178,11 +169,11 @@ export default function Settings() {
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="address_line1">Address Line 1</Label>
+                      <Label htmlFor="address_line1">Address</Label>
                       <Input id="address_line1" {...form.register('address_line1')} placeholder="123 Main St" />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="address_line2">Address Line 2</Label>
+                      <Label htmlFor="address_line2">Suite or unit</Label>
                       <Input id="address_line2" {...form.register('address_line2')} placeholder="Suite 100" />
                     </div>
                   </div>
@@ -197,20 +188,20 @@ export default function Settings() {
                       <Input id="state" {...form.register('state')} placeholder="CA" maxLength={2} />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="zip_code">ZIP Code</Label>
+                      <Label htmlFor="zip_code">ZIP</Label>
                       <Input id="zip_code" {...form.register('zip_code')} placeholder="12345" />
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="ein">Employer Identification Number (EIN)</Label>
+                    <Label htmlFor="ein">EIN</Label>
                     <Input id="ein" {...form.register('ein')} placeholder="XX-XXXXXXX" />
-                    <p className="text-xs text-muted-foreground">Optional. Displayed on paystubs for tax purposes.</p>
+                    <p className="text-xs text-muted-foreground">Optional. Your tax number as an employer.</p>
                   </div>
 
                   <Button type="submit" disabled={updateCompany.isPending}>
                     {updateCompany.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                    Save Changes
+                    Save
                   </Button>
                 </form>
               </CardContent>
@@ -220,12 +211,11 @@ export default function Settings() {
           <TabsContent value="branding">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Image className="h-5 w-5" />
-                  Company Logo
+                <CardTitle>
+                  Company logo
                 </CardTitle>
                 <CardDescription>
-                  Upload your company logo to appear on paystubs
+                  Your logo is saved here, but it isn’t printed on stubs yet
                 </CardDescription>
               </CardHeader>
               <CardContent>
