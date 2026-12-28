@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import type { TablesUpdate } from '@/integrations/supabase/types';
 import { useCompany } from './useCompany';
 import { findPerson } from '@/lib/payrollSheet';
 
@@ -99,7 +100,7 @@ export function useSaveEmployees() {
         const match = existing[findPerson(person, existing)];
         if (match) {
           // A blank cell never wipes what's already on file
-          const filled = Object.fromEntries(Object.entries(person).filter(([, value]) => value !== null));
+          const filled = Object.fromEntries(Object.entries(person).filter(([, value]) => value !== null)) as TablesUpdate<'employees'>;
           const { error } = await supabase.from('employees').update(filled).eq('id', match.id);
           if (error) throw error;
           saved.push({ id: match.id });

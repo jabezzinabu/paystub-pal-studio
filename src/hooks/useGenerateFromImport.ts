@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import type { TablesUpdate } from '@/integrations/supabase/types';
 import { useCompany } from './useCompany';
 import { calculatePayrollTaxes, type TaxCalculationResult } from '@/lib/taxCalculator';
 import { ytdBefore, type ExtractedEmployee } from './useImportPaystubs';
@@ -100,7 +101,7 @@ export function useGenerateFromImport() {
             results.employeesCreated++;
           } else {
             // Update existing employee with any new info
-            const updateData: Record<string, unknown> = {};
+            const updateData: TablesUpdate<'employees'> = {};
             if (emp.employee_id_number) updateData.employee_id_number = emp.employee_id_number;
             if (emp.ssn_last_four) updateData.ssn_last_four = emp.ssn_last_four;
             if (emp.department) updateData.department = emp.department;
