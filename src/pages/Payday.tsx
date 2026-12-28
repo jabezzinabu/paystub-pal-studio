@@ -37,6 +37,7 @@ const EXTRAS: Array<[keyof PaydayEntry, string]> = [
   ['retirement_401k', '401(k)'],
   ['health_insurance', 'Health insurance'],
   ['other_deductions', 'Other deductions'],
+  ['state_programs', 'State programs'],
 ];
 
 export default function Payday() {
@@ -289,12 +290,12 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
                     <details className="mt-1" open={EXTRAS.some(([field]) => entry[field] !== '') || undefined}>
                       <summary className="flex h-11 w-fit cursor-pointer list-none items-center font-semibold text-pen hover:underline [&::-webkit-details-marker]:hidden">Overtime, bonus or deductions</summary>
                       <div className="grid max-w-xl grid-cols-2 gap-3 pb-2 sm:grid-cols-3">
-                        {EXTRAS.map(([field, name]) => (
+                        {EXTRAS.filter(([field]) => field !== 'state_programs' || row.state_programs || entry.state_programs).map(([field, name]) => (
                           <div key={field} className="space-y-1">
                             <Label htmlFor={`${field}-${person.id}`}>{name}</Label>
                             <Input
                               id={`${field}-${person.id}`} type="number" inputMode="decimal" min={0} step="any" className="font-bold text-pen"
-                              placeholder={field === 'overtime_rate' ? usualOvertimeRate(person.pay_rate).toFixed(2) : '0'}
+                              placeholder={field === 'overtime_rate' ? usualOvertimeRate(person.pay_rate).toFixed(2) : field === 'state_programs' ? row.state_programs?.toFixed(2) : '0'}
                               value={entry[field]} onChange={(e) => type(person.id, field, e.target.value)}
                             />
                           </div>

@@ -81,10 +81,6 @@ export default function Generate() {
         setStep('preview');
 
         if (validationErrors.length === 0) {
-          toast({
-            title: 'File parsed successfully',
-            description: `Found ${parsed.length} employee records ready for processing.`,
-          });
         } else {
           toast({
             variant: 'destructive',

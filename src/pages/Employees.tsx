@@ -29,7 +29,6 @@ export default function Employees() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
 
-  const year = String(new Date().getFullYear());
   const doneChoosing = () => { setChoosing(false); setChosen([]); setConfirming(false); };
   const toggle = (id: string) => setChosen((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
 
@@ -63,7 +62,7 @@ export default function Employees() {
           </>
         )}
       >
-        Everyone you pay, and what they’ve earned this year. Open someone to change their rate or enter totals from before.
+        Everyone you pay, and what they’ve earned this year so far. Open someone to change their rate or enter totals from before.
       </PageTitle>
 
       {isLoading ? (
@@ -82,8 +81,8 @@ export default function Employees() {
                   </span>
                 </span>
                 <span className="text-right text-lg font-bold">
-                  {money(total?.date.startsWith(year) ? total.ytd_gross_pay : 0)}
-                  <span className="block text-sm font-normal text-muted-foreground">this year</span>
+                  {money(total?.ytd_gross_pay)}
+                  <span className="block text-sm font-normal text-muted-foreground">in {total?.date.slice(0, 4) || new Date().getFullYear()}</span>
                 </span>
               </>
             );

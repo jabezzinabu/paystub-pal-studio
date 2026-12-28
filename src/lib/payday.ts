@@ -30,11 +30,12 @@ export interface PaydayEntry {
   retirement_401k: string;
   other_deductions: string;
   state_tax: string;
+  state_programs: string;
 }
 
 export const BLANK_ENTRY: PaydayEntry = {
   hours: '', overtime_hours: '', overtime_rate: '', bonus: '',
-  health_insurance: '', retirement_401k: '', other_deductions: '', state_tax: '',
+  health_insurance: '', retirement_401k: '', other_deductions: '', state_tax: '', state_programs: '',
 };
 
 const DAY = 86400000;
@@ -120,7 +121,7 @@ export function paydayRow(person: PaydayPerson, entry: PaydayEntry, period: Peri
     other_deductions: amount(entry.other_deductions),
     federal_tax: null,
     state_tax: entry.state_tax.trim() === '' ? null : amount(entry.state_tax),
-    state_programs: null,
+    state_programs: entry.state_programs.trim() === '' ? null : amount(entry.state_programs),
     social_security: null,
     medicare: null,
     ytd_gross_pay: null,
