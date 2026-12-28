@@ -14,6 +14,43 @@ export type Database = {
   }
   public: {
     Tables: {
+      billing_free_companies: {
+        Row: {
+          company_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+        }
+        Update: {
+          company_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_free_companies_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      billing_settings: {
+        Row: {
+          is_on: boolean
+          only_row: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          is_on?: boolean
+          only_row?: boolean
+        }
+        Update: {
+          is_on?: boolean
+          only_row?: boolean
+        }
+        Relationships: []
+      }
       companies: {
         Row: {
           address_line1: string | null
@@ -215,6 +252,33 @@ export type Database = {
             foreignKeyName: "employees_company_id_fkey"
             columns: ["company_id"]
             isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      first_paydays: {
+        Row: {
+          company_id: string
+          created_at: string
+          pay_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          pay_date: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          pay_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "first_paydays_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
             referencedRelation: "companies"
             referencedColumns: ["id"]
           },
@@ -488,6 +552,42 @@ export type Database = {
           },
         ]
       }
+      subscriptions: {
+        Row: {
+          company_id: string
+          is_ending: boolean
+          paid_until: string | null
+          status: string
+          stripe_customer_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          is_ending?: boolean
+          paid_until?: string | null
+          status?: string
+          stripe_customer_id: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          is_ending?: boolean
+          paid_until?: string | null
+          status?: string
+          stripe_customer_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           company_id: string
@@ -526,7 +626,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      billing_status: { Args: Record<PropertyKey, never>; Returns: Json }
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
+      has_plan: { Args: { _company_id: string }; Returns: boolean }
       has_role: {
         Args: {
           _company_id: string
