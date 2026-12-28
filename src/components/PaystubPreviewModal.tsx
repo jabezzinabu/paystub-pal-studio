@@ -9,6 +9,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Download, X } from 'lucide-react';
+import { parsePayDate } from '@/lib/taxTables';
 
 interface PaystubPreviewModalProps {
   paystub: PaystubWithEmployee | null;
@@ -24,7 +25,7 @@ function formatCurrency(amount: number): string {
 }
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-US', {
+  return parsePayDate(dateStr).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

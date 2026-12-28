@@ -1,9 +1,12 @@
 import {
-  FEDERAL_BRACKETS_2025,
-  FEDERAL_BRACKETS_2026,
-  FICA_RATES,
+  ADDITIONAL_MEDICARE_RATE,
+  ADDITIONAL_MEDICARE_THRESHOLD,
+  FEDERAL_TAX_YEARS,
+  MEDICARE_RATE,
+  SOCIAL_SECURITY_RATE,
   STATE_TAXES,
-  STANDARD_DEDUCTION,
+  W4_2020_ADJUSTMENT,
+  WITHHOLDING_ALLOWANCE,
   getPayPeriodsPerYear,
   getTaxYear,
   type FilingStatus,
@@ -15,8 +18,10 @@ export interface TaxCalculationInput {
   payFrequency: PayFrequency;
   filingStatus: FilingStatus;
   state: string;
+  /** Only for a Form W-4 from 2019 or earlier. Leave at 0 for a newer form. */
   federalAllowances: number;
   stateAllowances: number;
+  /** Gross pay earlier in the same calendar year, before this check. */
   ytdGrossPay: number;
   payDate: Date;
   preTaxDeductions?: number; // 401k, health insurance, etc.
@@ -28,7 +33,7 @@ export interface TaxCalculationResult {
   socialSecurity: number;
   medicare: number;
   totalTax: number;
-  taxYear: 2025 | 2026;
+  taxYear: number;
   details: {
     annualizedGross: number;
     taxableIncome: number;
@@ -41,9 +46,9 @@ export interface TaxCalculationResult {
 function calculateFederalWithholding(
   annualTaxableIncome: number,
   filingStatus: FilingStatus,
-  taxYear: 2025 | 2026
+  taxYear: number
 ): number {
-  const brackets = taxYear === 2026 ? FEDERAL_BRACKETS_2026[filingStatus] : FEDERAL_BRACKETS_2025[filingStatus];
+  const brackets = FEDERAL_TAX_YEARS[taxYear].brackets[filingStatus];
   
   if (annualTaxableIncome <= 0) return 0;
   
@@ -101,9 +106,9 @@ function calculateStateWithholding(
 function calculateSocialSecurity(
   periodGrossPay: number,
   ytdGrossPay: number,
-  taxYear: 2025 | 2026
+  taxYear: number
 ): number {
-  const { socialSecurityRate, socialSecurityWageBase } = FICA_RATES[taxYear];
+  const { socialSecurityWageBase } = FEDERAL_TAX_YEARS[taxYear];
   
   // Check if already at or over the wage base
   if (ytdGrossPay >= socialSecurityWageBase) {
@@ -114,27 +119,14 @@ function calculateSocialSecurity(
   const remainingWageBase = socialSecurityWageBase - ytdGrossPay;
   const taxableAmount = Math.min(periodGrossPay, remainingWageBase);
   
-  return taxableAmount * socialSecurityRate;
+  return taxableAmount * SOCIAL_SECURITY_RATE;
 }
 
-// Calculate Medicare tax for a pay period
-function calculateMedicare(
-  periodGrossPay: number,
-  annualizedGross: number,
-  filingStatus: FilingStatus,
-  taxYear: 2025 | 2026
-): number {
-  const { medicareRate, additionalMedicareRate, additionalMedicareThreshold } = FICA_RATES[taxYear];
-  const threshold = additionalMedicareThreshold[filingStatus];
-  
-  let medicareTax = periodGrossPay * medicareRate;
-  
-  // Add additional Medicare tax if over threshold
-  if (annualizedGross > threshold) {
-    medicareTax += periodGrossPay * additionalMedicareRate;
-  }
-  
-  return medicareTax;
+// Calculate Medicare tax for a pay period. The additional 0.9% starts only on the part
+// of pay that takes the calendar year past $200,000.
+function calculateMedicare(periodGrossPay: number, ytdGrossPay: number): number {
+  const over = Math.max(0, ytdGrossPay + periodGrossPay - ADDITIONAL_MEDICARE_THRESHOLD);
+  return periodGrossPay * MEDICARE_RATE + Math.min(periodGrossPay, over) * ADDITIONAL_MEDICARE_RATE;
 }
 
 // Main tax calculation function
@@ -160,17 +152,21 @@ export function calculatePayrollTaxes(input: TaxCalculationInput): TaxCalculatio
   // Annualize the gross pay
   const annualizedGross = taxableGrossPay * periodsPerYear;
   
-  // Get standard deduction for the tax year and filing status
-  const standardDeduction = STANDARD_DEDUCTION[taxYear][filingStatus];
-  
-  // Apply withholding allowance deduction ($4,300 per allowance for 2025/2026)
-  const allowanceDeduction = federalAllowances * 4300;
-  
+  // Pub. 15-T, Worksheet 1A. An older W-4 (one with allowances) has only Single or Married
+  // tables and takes allowances in place of the line 1g amount.
+  const usesOldW4 = federalAllowances > 0;
+  const tableStatus: FilingStatus =
+    usesOldW4 && filingStatus === 'head_of_household' ? 'single' : filingStatus;
+  const standardDeduction = FEDERAL_TAX_YEARS[taxYear].standardDeduction[tableStatus];
+  const annualReduction = usesOldW4
+    ? standardDeduction - W4_2020_ADJUSTMENT[tableStatus] + federalAllowances * WITHHOLDING_ALLOWANCE
+    : standardDeduction;
+
   // Calculate annual taxable income for federal purposes
-  const federalTaxableIncome = Math.max(0, annualizedGross - standardDeduction - allowanceDeduction);
+  const federalTaxableIncome = Math.max(0, annualizedGross - annualReduction);
   
   // Calculate annual federal tax and convert to per-period amount
-  const annualFederalTax = calculateFederalWithholding(federalTaxableIncome, filingStatus, taxYear);
+  const annualFederalTax = calculateFederalWithholding(federalTaxableIncome, tableStatus, taxYear);
   const federalTax = Math.max(0, annualFederalTax / periodsPerYear);
   
   // Calculate state tax
@@ -182,7 +178,7 @@ export function calculatePayrollTaxes(input: TaxCalculationInput): TaxCalculatio
   
   // Calculate FICA taxes (based on gross pay, not reduced by pre-tax deductions for most purposes)
   const socialSecurity = calculateSocialSecurity(grossPay, ytdGrossPay, taxYear);
-  const medicare = calculateMedicare(grossPay, annualizedGross, filingStatus, taxYear);
+  const medicare = calculateMedicare(grossPay, ytdGrossPay);
   
   const totalTax = federalTax + stateTax + socialSecurity + medicare;
   

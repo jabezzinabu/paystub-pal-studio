@@ -55,21 +55,40 @@ export interface ExtractedEmployee {
   confidence: number;
   // UI state
   matched_employee_id?: string;
-  existing_ytd?: {
-    ytd_gross_pay: number;
-    ytd_federal_tax: number;
-    ytd_state_tax: number;
-    ytd_local_tax: number;
-    ytd_social_security: number;
-    ytd_medicare: number;
-    ytd_other_deductions: number;
-    ytd_net_pay: number;
-  };
+  existing_ytd?: YtdTotals & { import_date: string };
   adjustments?: {
     field: string;
     amount: number;
     note: string;
   }[];
+}
+
+export interface YtdTotals {
+  ytd_gross_pay: number;
+  ytd_federal_tax: number;
+  ytd_state_tax: number;
+  ytd_local_tax: number;
+  ytd_social_security: number;
+  ytd_medicare: number;
+  ytd_other_deductions: number;
+  ytd_net_pay: number;
+}
+
+const NO_YTD: YtdTotals = {
+  ytd_gross_pay: 0,
+  ytd_federal_tax: 0,
+  ytd_state_tax: 0,
+  ytd_local_tax: 0,
+  ytd_social_security: 0,
+  ytd_medicare: 0,
+  ytd_other_deductions: 0,
+  ytd_net_pay: 0,
+};
+
+/** The totals before this check. Year to date starts again at zero with the first pay date of a year. */
+export function ytdBefore(emp: Pick<ExtractedEmployee, 'existing_ytd'>, payDate: string): YtdTotals {
+  const { existing_ytd: ytd } = emp;
+  return ytd && ytd.import_date.slice(0, 4) === payDate.slice(0, 4) ? ytd : NO_YTD;
 }
 
 export interface ParsedPdfResult {
@@ -105,6 +124,7 @@ export function useParsePdf() {
       
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token;
+      if (!token) throw new Error('Please sign in again');
       
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 180000); // 3 minute timeout
@@ -115,7 +135,7 @@ export function useParsePdf() {
           headers: {
             'Content-Type': 'application/json',
             'apikey': supabaseKey,
-            'Authorization': `Bearer ${token || supabaseKey}`,
+            'Authorization': `Bearer ${token}`,
           },
           body: JSON.stringify({ pdfBase64: base64, fileName: file.name }),
           signal: controller.signal,
@@ -124,8 +144,8 @@ export function useParsePdf() {
         clearTimeout(timeoutId);
         
         if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(errorText || `HTTP ${response.status}`);
+          const body = await response.json().catch(() => null);
+          throw new Error(body?.error || `The document could not be read (${response.status})`);
         }
         
         const data = await response.json();
@@ -356,16 +376,7 @@ export function useBulkImport() {
 
           if (data.importMode === 'period') {
             // Period mode: Add current period values to existing YTD
-            const existingYtd = emp.existing_ytd || {
-              ytd_gross_pay: 0,
-              ytd_federal_tax: 0,
-              ytd_state_tax: 0,
-              ytd_local_tax: 0,
-              ytd_social_security: 0,
-              ytd_medicare: 0,
-              ytd_other_deductions: 0,
-              ytd_net_pay: 0,
-            };
+            const existingYtd = ytdBefore(emp, data.importDate);
 
             ytdGrossPay = existingYtd.ytd_gross_pay + (Number(emp.current_gross_pay) || 0);
             ytdFederalTax = existingYtd.ytd_federal_tax + (Number(emp.current_federal_tax) || 0);

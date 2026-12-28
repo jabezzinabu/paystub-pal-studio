@@ -9,9 +9,10 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { useCompany } from '@/hooks/useCompany';
-import { useBulkCreateEmployees } from '@/hooks/useEmployees';
-import { useCreatePaystubs } from '@/hooks/usePaystubs';
+import { useSaveEmployees } from '@/hooks/useEmployees';
+import { fetchYtdHistory, useCreatePaystubs } from '@/hooks/usePaystubs';
 import { useGeneratePdf } from '@/hooks/useGeneratePdf';
+import { findPerson, payTotals, readSheet, ytdFor, type SheetRow, type ValidationError } from '@/lib/payrollSheet';
 import { 
   Upload, 
   FileSpreadsheet, 
@@ -22,94 +23,10 @@ import {
   X
 } from 'lucide-react';
 
-interface ParsedRow {
-  employee_id_number: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  ssn_last_four: string;
-  address_line1: string;
-  city: string;
-  state: string;
-  zip_code: string;
-  department: string;
-  pay_period_start: string;
-  pay_period_end: string;
-  pay_date: string;
-  regular_hours: number;
-  regular_rate: number;
-  overtime_hours: number;
-  overtime_rate: number;
-  bonus: number;
-  commission: number;
-  federal_tax: number;
-  state_tax: number;
-  social_security: number;
-  medicare: number;
-  health_insurance: number;
-  dental_insurance: number;
-  vision_insurance: number;
-  retirement_401k: number;
-  other_deductions: number;
-  ytd_gross_pay: number;
-  ytd_federal_tax: number;
-  ytd_state_tax: number;
-  ytd_social_security: number;
-  ytd_medicare: number;
-}
-
-interface ValidationError {
-  row: number;
-  field: string;
-  message: string;
-}
-
-const REQUIRED_FIELDS = [
-  'first_name', 'last_name', 'pay_period_start', 'pay_period_end', 
-  'pay_date', 'regular_hours', 'regular_rate', 'federal_tax', 
-  'state_tax', 'social_security', 'medicare'
-];
-
-const FIELD_MAP: Record<string, string> = {
-  'Employee ID': 'employee_id_number',
-  'First Name': 'first_name',
-  'Last Name': 'last_name',
-  'Email': 'email',
-  'SSN Last 4': 'ssn_last_four',
-  'Address Line 1': 'address_line1',
-  'City': 'city',
-  'State': 'state',
-  'ZIP Code': 'zip_code',
-  'Department': 'department',
-  'Pay Period Start': 'pay_period_start',
-  'Pay Period End': 'pay_period_end',
-  'Pay Date': 'pay_date',
-  'Regular Hours': 'regular_hours',
-  'Hourly Rate': 'regular_rate',
-  'Overtime Hours': 'overtime_hours',
-  'Overtime Rate': 'overtime_rate',
-  'Bonus': 'bonus',
-  'Commission': 'commission',
-  'Federal Tax': 'federal_tax',
-  'State Tax': 'state_tax',
-  'Social Security': 'social_security',
-  'Medicare': 'medicare',
-  'Health Insurance': 'health_insurance',
-  'Dental Insurance': 'dental_insurance',
-  'Vision Insurance': 'vision_insurance',
-  '401(k)': 'retirement_401k',
-  'Other Deductions': 'other_deductions',
-  'YTD Gross Pay': 'ytd_gross_pay',
-  'YTD Federal Tax': 'ytd_federal_tax',
-  'YTD State Tax': 'ytd_state_tax',
-  'YTD Social Security': 'ytd_social_security',
-  'YTD Medicare': 'ytd_medicare',
-};
-
 export default function Generate() {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const [parsedData, setParsedData] = useState<ParsedRow[]>([]);
+  const [parsedData, setParsedData] = useState<SheetRow[]>([]);
   const [errors, setErrors] = useState<ValidationError[]>([]);
   const [step, setStep] = useState<'upload' | 'preview' | 'generating' | 'complete'>('upload');
   const [progress, setProgress] = useState(0);
@@ -118,57 +35,9 @@ export default function Generate() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const { data: company } = useCompany();
-  const bulkCreateEmployees = useBulkCreateEmployees();
+  const saveEmployees = useSaveEmployees();
   const createPaystubs = useCreatePaystubs();
   const generatePdf = useGeneratePdf();
-
-  const parseExcelDate = (value: any): string => {
-    if (!value) return '';
-    if (typeof value === 'string') return value;
-    if (typeof value === 'number') {
-      // Excel date serial number
-      const date = XLSX.SSF.parse_date_code(value);
-      return `${date.y}-${String(date.m).padStart(2, '0')}-${String(date.d).padStart(2, '0')}`;
-    }
-    return String(value);
-  };
-
-  const parseNumber = (value: any): number => {
-    if (!value) return 0;
-    const num = parseFloat(String(value).replace(/[,$]/g, ''));
-    return isNaN(num) ? 0 : num;
-  };
-
-  const validateData = (data: ParsedRow[]): ValidationError[] => {
-    const validationErrors: ValidationError[] = [];
-
-    data.forEach((row, index) => {
-      REQUIRED_FIELDS.forEach(field => {
-        const value = row[field as keyof ParsedRow];
-        if (value === undefined || value === null || value === '') {
-          validationErrors.push({
-            row: index + 2, // +2 for header row and 0-index
-            field,
-            message: `Missing required field: ${field.replace(/_/g, ' ')}`,
-          });
-        }
-      });
-
-      // Validate dates
-      ['pay_period_start', 'pay_period_end', 'pay_date'].forEach(field => {
-        const value = row[field as keyof ParsedRow] as string;
-        if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-          validationErrors.push({
-            row: index + 2,
-            field,
-            message: `Invalid date format for ${field.replace(/_/g, ' ')}. Use YYYY-MM-DD`,
-          });
-        }
-      });
-    });
-
-    return validationErrors;
-  };
 
   const handleFile = useCallback((uploadedFile: File) => {
     setFile(uploadedFile);
@@ -180,7 +49,7 @@ export default function Generate() {
         const workbook = XLSX.read(data, { type: 'array' });
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as any[][];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as unknown[][];
 
         if (jsonData.length < 2) {
           toast({
@@ -191,33 +60,7 @@ export default function Generate() {
           return;
         }
 
-        const headers = jsonData[0] as string[];
-        const rows = jsonData.slice(1).filter(row => row.some(cell => cell !== null && cell !== undefined && cell !== ''));
-
-        const parsed: ParsedRow[] = rows.map(row => {
-          const obj: any = {};
-          headers.forEach((header, index) => {
-            const fieldName = FIELD_MAP[header] || header.toLowerCase().replace(/ /g, '_');
-            const value = row[index];
-            
-            if (['pay_period_start', 'pay_period_end', 'pay_date'].includes(fieldName)) {
-              obj[fieldName] = parseExcelDate(value);
-            } else if ([
-              'regular_hours', 'regular_rate', 'overtime_hours', 'overtime_rate',
-              'bonus', 'commission', 'federal_tax', 'state_tax', 'social_security',
-              'medicare', 'health_insurance', 'dental_insurance', 'vision_insurance',
-              'retirement_401k', 'other_deductions', 'ytd_gross_pay', 'ytd_federal_tax',
-              'ytd_state_tax', 'ytd_social_security', 'ytd_medicare'
-            ].includes(fieldName)) {
-              obj[fieldName] = parseNumber(value);
-            } else {
-              obj[fieldName] = value || '';
-            }
-          });
-          return obj as ParsedRow;
-        });
-
-        const validationErrors = validateData(parsed);
+        const { rows: parsed, errors: validationErrors } = readSheet(jsonData);
         setErrors(validationErrors);
         setParsedData(parsed);
         setStep('preview');
@@ -275,78 +118,75 @@ export default function Generate() {
     setProgress(0);
 
     try {
-      // First, create/update employees
-      const employeeData = parsedData.map(row => ({
+      // One entry per person, matched to the employees already on file
+      const people: SheetRow[] = [];
+      const personOfRow = parsedData.map((row) => {
+        const known = findPerson(row, people);
+        if (known !== -1) return known;
+        people.push(row);
+        return people.length - 1;
+      });
+
+      setProgress(20);
+      const employees = await saveEmployees.mutateAsync(people.map((row) => ({
         employee_id_number: row.employee_id_number || null,
         first_name: row.first_name,
         last_name: row.last_name,
         email: row.email || null,
         ssn_last_four: row.ssn_last_four || null,
         address_line1: row.address_line1 || null,
-        address_line2: null,
         city: row.city || null,
         state: row.state || null,
         zip_code: row.zip_code || null,
         department: row.department || null,
-        job_title: null,
         pay_rate: row.regular_rate || null,
-        pay_frequency: 'bi-weekly' as const,
-        filing_status: 'single' as const,
-        federal_allowances: 0,
-        state_allowances: 0,
-        is_active: true,
-        hire_date: null,
-      }));
-
-      setProgress(20);
-      const employees = await bulkCreateEmployees.mutateAsync(employeeData);
+      })));
       setProgress(40);
 
-      // Create paystubs
-      const paystubData = parsedData.map((row, index) => {
-        const regularPay = row.regular_hours * row.regular_rate;
-        const overtimePay = row.overtime_hours * row.overtime_rate;
-        const grossPay = regularPay + overtimePay + row.bonus + row.commission;
-        const totalDeductions = row.federal_tax + row.state_tax + row.social_security + 
-          row.medicare + row.health_insurance + row.dental_insurance + 
-          row.vision_insurance + row.retirement_401k + row.other_deductions;
-        const netPay = grossPay - totalDeductions;
+      // Create paystubs, oldest first, so blank year-to-date columns add up in order
+      const history = await fetchYtdHistory(
+        company.id,
+        parsedData.map((row) => row.pay_date)
+      );
+      const paystubData = parsedData
+        .map((row, index) => ({ row, employeeId: employees[personOfRow[index]].id }))
+        .sort((a, b) => a.row.pay_date.localeCompare(b.row.pay_date))
+        .map(({ row, employeeId }) => {
+          const { regularPay, overtimePay, grossPay, totalDeductions, netPay } = payTotals(row);
+          const earlier = history.get(employeeId) || [];
+          const { date: _date, ...ytd } = ytdFor(row, earlier);
+          history.set(employeeId, [...earlier, { date: row.pay_date, ...ytd }]);
 
-        return {
-          employee_id: employees[index].id,
-          pay_period_start: row.pay_period_start,
-          pay_period_end: row.pay_period_end,
-          pay_date: row.pay_date,
-          regular_hours: row.regular_hours,
-          regular_rate: row.regular_rate,
-          regular_pay: regularPay,
-          overtime_hours: row.overtime_hours,
-          overtime_rate: row.overtime_rate,
-          overtime_pay: overtimePay,
-          bonus: row.bonus,
-          commission: row.commission,
-          other_earnings: 0,
-          gross_pay: grossPay,
-          federal_tax: row.federal_tax,
-          state_tax: row.state_tax,
-          social_security: row.social_security,
-          medicare: row.medicare,
-          health_insurance: row.health_insurance,
-          dental_insurance: row.dental_insurance,
-          vision_insurance: row.vision_insurance,
-          retirement_401k: row.retirement_401k,
-          other_deductions: row.other_deductions,
-          total_deductions: totalDeductions,
-          net_pay: netPay,
-          ytd_gross_pay: row.ytd_gross_pay || grossPay,
-          ytd_federal_tax: row.ytd_federal_tax || row.federal_tax,
-          ytd_state_tax: row.ytd_state_tax || row.state_tax,
-          ytd_social_security: row.ytd_social_security || row.social_security,
-          ytd_medicare: row.ytd_medicare || row.medicare,
-          ytd_net_pay: row.ytd_gross_pay ? row.ytd_gross_pay - (row.ytd_federal_tax + row.ytd_state_tax + row.ytd_social_security + row.ytd_medicare) : netPay,
-          pdf_url: null,
-        };
-      });
+          return {
+            employee_id: employeeId,
+            pay_period_start: row.pay_period_start,
+            pay_period_end: row.pay_period_end,
+            pay_date: row.pay_date,
+            regular_hours: row.regular_hours,
+            regular_rate: row.regular_rate,
+            regular_pay: regularPay,
+            overtime_hours: row.overtime_hours,
+            overtime_rate: row.overtime_rate,
+            overtime_pay: overtimePay,
+            bonus: row.bonus,
+            commission: row.commission,
+            other_earnings: 0,
+            gross_pay: grossPay,
+            federal_tax: row.federal_tax,
+            state_tax: row.state_tax,
+            social_security: row.social_security,
+            medicare: row.medicare,
+            health_insurance: row.health_insurance,
+            dental_insurance: row.dental_insurance,
+            vision_insurance: row.vision_insurance,
+            retirement_401k: row.retirement_401k,
+            other_deductions: row.other_deductions,
+            total_deductions: totalDeductions,
+            net_pay: netPay,
+            ...ytd,
+            pdf_url: null,
+          };
+        });
 
       setProgress(60);
       const createdPaystubs = await createPaystubs.mutateAsync(paystubData);
@@ -354,7 +194,7 @@ export default function Generate() {
       // Generate PDFs
       setProgress(80);
       if (createdPaystubs && createdPaystubs.length > 0) {
-        await generatePdf.mutateAsync(createdPaystubs.map((p: any) => p.id));
+        await generatePdf.mutateAsync(createdPaystubs.map((p) => p.id));
       }
       
       setProgress(100);
@@ -386,15 +226,6 @@ export default function Generate() {
   return (
     <DashboardLayout>
       <div className="max-w-5xl mx-auto">
-        <div className="text-center mb-8">
-          <div className="inline-flex h-16 w-16 rounded-xl bg-primary/10 items-center justify-center mb-4">
-            <Upload className="h-8 w-8 text-primary" />
-          </div>
-          <h1 className="text-3xl font-bold text-foreground">Generate Paystubs</h1>
-          <p className="text-muted-foreground mt-2">
-            Upload your spreadsheet to generate paystubs in bulk
-          </p>
-        </div>
         <div className="text-center mb-8">
           <div className="inline-flex h-16 w-16 rounded-xl bg-primary/10 items-center justify-center mb-4">
             <Upload className="h-8 w-8 text-primary" />
@@ -533,12 +364,7 @@ export default function Generate() {
                     </TableHeader>
                     <TableBody>
                       {parsedData.slice(0, 5).map((row, index) => {
-                        const grossPay = row.regular_hours * row.regular_rate + 
-                          row.overtime_hours * row.overtime_rate + row.bonus + row.commission;
-                        const totalDeductions = row.federal_tax + row.state_tax + row.social_security + 
-                          row.medicare + row.health_insurance + row.dental_insurance + 
-                          row.vision_insurance + row.retirement_401k + row.other_deductions;
-                        const netPay = grossPay - totalDeductions;
+                        const { grossPay, netPay } = payTotals(row);
 
                         return (
                           <TableRow key={index}>

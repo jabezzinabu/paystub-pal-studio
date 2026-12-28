@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useCompany } from './useCompany';
+import { findPerson } from '@/lib/payrollSheet';
 
 export interface Employee {
   id: string;
@@ -73,28 +74,46 @@ export function useCreateEmployee() {
   });
 }
 
-export function useBulkCreateEmployees() {
+type SheetEmployee = Pick<Employee,
+  'employee_id_number' | 'first_name' | 'last_name' | 'email' | 'ssn_last_four' | 'address_line1' |
+  'city' | 'state' | 'zip_code' | 'department' | 'pay_rate'
+>;
+
+/** Updates the employees already on file and adds the rest. Answers in the order it was given. */
+export function useSaveEmployees() {
   const queryClient = useQueryClient();
   const { data: company } = useCompany();
 
   return useMutation({
-    mutationFn: async (employees: Omit<Employee, 'id' | 'company_id'>[]) => {
+    mutationFn: async (people: SheetEmployee[]): Promise<{ id: string }[]> => {
       if (!company) throw new Error('No company found');
 
-      const employeesWithCompany = employees.map(emp => ({
-        ...emp,
-        company_id: company.id,
-      }));
-
-      const { data, error } = await supabase
+      const { data: existing, error: loadError } = await supabase
         .from('employees')
-        .upsert(employeesWithCompany, {
-          onConflict: 'id',
-        })
-        .select();
+        .select('id, first_name, last_name, employee_id_number')
+        .eq('company_id', company.id);
+      if (loadError) throw loadError;
 
-      if (error) throw error;
-      return data;
+      const saved: { id: string }[] = [];
+      for (const person of people) {
+        const match = existing[findPerson(person, existing)];
+        if (match) {
+          // A blank cell never wipes what's already on file
+          const filled = Object.fromEntries(Object.entries(person).filter(([, value]) => value !== null));
+          const { error } = await supabase.from('employees').update(filled).eq('id', match.id);
+          if (error) throw error;
+          saved.push({ id: match.id });
+        } else {
+          const { data, error } = await supabase
+            .from('employees')
+            .insert({ ...person, company_id: company.id })
+            .select('id')
+            .single();
+          if (error) throw error;
+          saved.push(data);
+        }
+      }
+      return saved;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] });

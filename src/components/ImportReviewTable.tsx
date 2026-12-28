@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { format } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -8,10 +9,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '@/components/ui/label';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Plus, AlertCircle, CheckCircle2, Calculator, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
-import type { ExtractedEmployee, ImportMode } from '@/hooks/useImportPaystubs';
+import { ytdBefore, type ExtractedEmployee, type ImportMode } from '@/hooks/useImportPaystubs';
 import type { Employee } from '@/hooks/useEmployees';
 import { calculateTaxesForEmployee } from '@/hooks/useGenerateFromImport';
 import { getSupportedStates } from '@/lib/taxCalculator';
+import { useToast } from '@/hooks/use-toast';
 
 interface ImportReviewTableProps {
   employees: ExtractedEmployee[];
@@ -44,6 +46,8 @@ export function ImportReviewTable({
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
   
   const states = getSupportedStates();
+  const { toast } = useToast();
+  const stubDate = payDate || format(new Date(), 'yyyy-MM-dd');
 
   const updateEmployee = (index: number, updates: Partial<ExtractedEmployee>) => {
     const updated = [...employees];
@@ -75,14 +79,11 @@ export function ImportReviewTable({
     setExpandedRows(newExpanded);
   };
 
-  const calculateTaxesForEmp = (index: number) => {
-    const emp = employees[index];
-    const date = payDate ? new Date(payDate) : new Date();
-    
+  const withCalculatedTaxes = (emp: ExtractedEmployee): ExtractedEmployee => {
     // Get employee data from matched employee if exists
     const matchedEmp = existingEmployees.find(e => e.id === emp.matched_employee_id);
     
-    const result = calculateTaxesForEmployee(emp, date, {
+    const result = calculateTaxesForEmployee(emp, stubDate, {
       state: emp.state || matchedEmp?.state || 'TX',
       filing_status: emp.filing_status || matchedEmp?.filing_status as any || 'single',
       pay_frequency: emp.pay_frequency || matchedEmp?.pay_frequency as any || 'bi-weekly',
@@ -90,19 +91,28 @@ export function ImportReviewTable({
       state_allowances: emp.state_allowances ?? matchedEmp?.state_allowances ?? 0,
     });
 
-    updateEmployee(index, {
+    return {
+      ...emp,
       current_federal_tax: result.federalTax,
       current_state_tax: result.stateTax,
       current_social_security: result.socialSecurity,
       current_medicare: result.medicare,
       use_calculated_taxes: true,
-    });
+    };
   };
 
-  const calculateAllTaxes = () => {
-    employees.forEach((_, index) => {
-      calculateTaxesForEmp(index);
-    });
+  const calculateTaxes = (onlyIndex?: number) => {
+    try {
+      onChange(employees.map((emp, i) =>
+        onlyIndex === undefined || i === onlyIndex ? withCalculatedTaxes(emp) : emp
+      ));
+    } catch (error) {
+      toast({
+        title: 'Taxes not calculated',
+        description: error instanceof Error ? error.message : 'Please enter them by hand.',
+        variant: 'destructive',
+      });
+    }
   };
 
   const getConfidenceBadge = (confidence: number) => {
@@ -148,7 +158,7 @@ export function ImportReviewTable({
       <div className="space-y-4">
         {/* Calculate All Taxes Button */}
         <div className="flex justify-end">
-          <Button onClick={calculateAllTaxes} variant="outline" size="sm">
+          <Button onClick={() => calculateTaxes()} variant="outline" size="sm">
             <Calculator className="w-4 h-4 mr-2" />
             Calculate All Taxes
           </Button>
@@ -157,15 +167,16 @@ export function ImportReviewTable({
         {employees.map((emp, index) => {
           const isExpanded = expandedRows.has(index);
           const matchedEmp = existingEmployees.find(e => e.id === emp.matched_employee_id);
+          const previousYtd = ytdBefore(emp, stubDate);
           const hasExistingYtd = !!emp.existing_ytd;
           
           // Calculate projected YTD
           const projectedYtd = {
-            gross: (emp.existing_ytd?.ytd_gross_pay || 0) + emp.current_gross_pay,
-            federal: (emp.existing_ytd?.ytd_federal_tax || 0) + emp.current_federal_tax,
-            state: (emp.existing_ytd?.ytd_state_tax || 0) + emp.current_state_tax,
-            ss: (emp.existing_ytd?.ytd_social_security || 0) + emp.current_social_security,
-            medicare: (emp.existing_ytd?.ytd_medicare || 0) + emp.current_medicare,
+            gross: previousYtd.ytd_gross_pay + emp.current_gross_pay,
+            federal: previousYtd.ytd_federal_tax + emp.current_federal_tax,
+            state: previousYtd.ytd_state_tax + emp.current_state_tax,
+            ss: previousYtd.ytd_social_security + emp.current_social_security,
+            medicare: previousYtd.ytd_medicare + emp.current_medicare,
           };
 
           return (
@@ -264,7 +275,7 @@ export function ImportReviewTable({
                         </Select>
                       </div>
                       <div className="flex items-end">
-                        <Button onClick={() => calculateTaxesForEmp(index)} variant="outline" size="sm" className="w-full">
+                        <Button onClick={() => calculateTaxes(index)} variant="outline" size="sm" className="w-full">
                           <Calculator className="w-4 h-4 mr-2" />
                           Calculate Taxes
                         </Button>
@@ -301,8 +312,8 @@ export function ImportReviewTable({
                       <div className="grid grid-cols-3 gap-4 text-sm">
                         <div>
                           <div className="text-xs text-muted-foreground mb-1">Previous YTD</div>
-                          <div>Gross: {formatCurrency(emp.existing_ytd?.ytd_gross_pay || 0)}</div>
-                          <div>Fed Tax: {formatCurrency(emp.existing_ytd?.ytd_federal_tax || 0)}</div>
+                          <div>Gross: {formatCurrency(previousYtd.ytd_gross_pay)}</div>
+                          <div>Fed Tax: {formatCurrency(previousYtd.ytd_federal_tax)}</div>
                         </div>
                         <div>
                           <div className="text-xs text-muted-foreground mb-1">+ Current Period</div>

@@ -77,7 +77,7 @@ serve(async (req) => {
       .eq('company_id', profile.company_id);
 
     if (paystubsError) {
-      console.error('Error fetching paystubs:', paystubsError);
+      console.error('Error fetching paystubs:', paystubsError.code);
       return new Response(JSON.stringify({ error: 'Failed to fetch paystubs' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -98,7 +98,7 @@ serve(async (req) => {
       });
 
       if (generateResponse.error) {
-        console.error('Error generating missing PDFs:', generateResponse.error);
+        console.error('Error generating missing PDFs');
       }
 
       // Refetch to get updated pdf_urls
@@ -132,6 +132,12 @@ serve(async (req) => {
         continue;
       }
 
+      // pdf_url can be edited by the company, so never follow it into another company's folder.
+      if (!p.pdf_url.startsWith(`${profile.company_id}/`) || p.pdf_url.includes('..')) {
+        console.error(`Skipping paystub ${p.id} - file is outside the company folder`);
+        continue;
+      }
+
       try {
         // Download the file from storage
         const { data: fileData, error: downloadError } = await supabase.storage
@@ -139,19 +145,20 @@ serve(async (req) => {
           .download(p.pdf_url);
 
         if (downloadError || !fileData) {
-          console.error(`Error downloading ${p.pdf_url}:`, downloadError);
+          console.error(`Error downloading PDF for paystub ${p.id}`);
           continue;
         }
 
         // Add to ZIP with readable filename
         const employee = p.employees as { first_name: string; last_name: string };
-        const fileName = `${employee.last_name}_${employee.first_name}_${p.pay_date}.html`;
+        const baseName = `${employee.last_name}_${employee.first_name}_${p.pay_date}`.replace(/[\\/]/g, '-');
+        // Two people can share a name and a pay date.
+        const fileName = zip.file(`${baseName}.pdf`) ? `${baseName}_${p.id.slice(0, 8)}.pdf` : `${baseName}.pdf`;
         const content = await fileData.arrayBuffer();
         zip.file(fileName, content);
         filesAdded++;
-        console.log(`Added ${fileName} to ZIP`);
-      } catch (err) {
-        console.error(`Error processing paystub ${p.id}:`, err);
+      } catch {
+        console.error(`Error processing paystub ${p.id}`);
       }
     }
 
@@ -166,7 +173,7 @@ serve(async (req) => {
     const zipContent = await zip.generateAsync({ type: 'uint8array' });
     
     // Upload ZIP to storage
-    const zipFileName = `${profile.company_id}/paystubs_${new Date().toISOString().split('T')[0]}.zip`;
+    const zipFileName = `${profile.company_id}/paystubs_${new Date().toISOString().split('T')[0]}_${crypto.randomUUID().slice(0, 8)}.zip`;
     
     const { error: uploadError } = await supabase.storage
       .from('paystubs')
@@ -176,7 +183,7 @@ serve(async (req) => {
       });
 
     if (uploadError) {
-      console.error('Error uploading ZIP:', uploadError);
+      console.error('Error uploading ZIP');
       return new Response(JSON.stringify({ error: 'Failed to upload ZIP file' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -198,9 +205,8 @@ serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error: unknown) {
-    console.error('Error in generate-zip:', error);
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return new Response(JSON.stringify({ error: message }), {
+    console.error('Error in generate-zip:', error instanceof Error ? error.name : 'unknown');
+    return new Response(JSON.stringify({ error: 'Failed to create ZIP' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

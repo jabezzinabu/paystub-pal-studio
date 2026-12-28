@@ -22,6 +22,7 @@ import {
   Loader2,
   Eye
 } from 'lucide-react';
+import { parsePayDate } from '@/lib/taxTables';
 
 export default function History() {
   const { user, loading: authLoading } = useAuth();
@@ -238,9 +239,9 @@ export default function History() {
                       <TableCell className="text-muted-foreground">
                         {stub.employees.department || '-'}
                       </TableCell>
-                      <TableCell>{new Date(stub.pay_date).toLocaleDateString()}</TableCell>
+                      <TableCell>{parsePayDate(stub.pay_date).toLocaleDateString()}</TableCell>
                       <TableCell className="text-muted-foreground text-sm">
-                        {new Date(stub.pay_period_start).toLocaleDateString()} - {new Date(stub.pay_period_end).toLocaleDateString()}
+                        {parsePayDate(stub.pay_period_start).toLocaleDateString()} - {parsePayDate(stub.pay_period_end).toLocaleDateString()}
                       </TableCell>
                       <TableCell className="text-right">${stub.gross_pay.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-semibold">${stub.net_pay.toFixed(2)}</TableCell>
