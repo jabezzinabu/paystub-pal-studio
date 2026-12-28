@@ -15,6 +15,7 @@ import History from "./pages/History";
 import Settings from "./pages/Settings";
 import ImportPaystubs from "./pages/ImportPaystubs";
 import EmployeeDetail from "./pages/EmployeeDetail";
+import Privacy from "./pages/Privacy";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -38,6 +39,7 @@ const App = () => (
             <Route path="/history" element={<History />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/import" element={<ImportPaystubs />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
