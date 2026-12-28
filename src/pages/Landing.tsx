@@ -306,11 +306,11 @@ export default function Landing() {
 
       <footer className="lp-band lp-foot">
         <p>Paystub Buddy makes pay stubs for employers. It doesn’t file taxes, move money or give tax advice.
-          When you write to us, please leave out pay records and Social Security numbers.</p>
+          {SUPPORT_EMAIL && ' When you write to us, please leave out pay records and Social Security numbers.'}</p>
         <nav>
           <Link to="/privacy">Privacy</Link>
           <Link to="/auth">Sign in</Link>
-          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+          {SUPPORT_EMAIL && <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>}
         </nav>
       </footer>
     </div>
