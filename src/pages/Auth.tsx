@@ -117,7 +117,7 @@ export default function Auth() {
     } else {
       toast({
         title: 'Account created!',
-        description: 'Welcome to PayStub Pro. Redirecting to dashboard...',
+        description: 'Welcome to Paystub Buddy. Redirecting to dashboard...',
       });
     }
   };
@@ -137,7 +137,7 @@ export default function Auth() {
           <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
             <FileText className="h-6 w-6 text-primary-foreground" />
           </div>
-          <span className="text-2xl font-bold text-foreground">PayStub Pro</span>
+          <span className="text-2xl font-bold text-foreground">Paystub Buddy</span>
         </div>
 
         <Card className="border shadow-lg">

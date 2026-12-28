@@ -1,14 +1,15 @@
 // Turns an uploaded payroll sheet into stubs. No network or screen code here, so it can be tested.
 import * as XLSX from 'xlsx';
+import type { FilingStatus, PayFrequency } from './taxTables';
 
 const TEXT_FIELDS = [
   'employee_id_number', 'first_name', 'last_name', 'email', 'ssn_last_four',
   'address_line1', 'city', 'state', 'zip_code', 'department',
 ] as const;
 const DATE_FIELDS = ['pay_period_start', 'pay_period_end', 'pay_date'] as const;
-const REQUIRED_AMOUNTS = [
-  'regular_hours', 'regular_rate', 'federal_tax', 'state_tax', 'social_security', 'medicare',
-] as const;
+const REQUIRED_AMOUNTS = ['regular_hours', 'regular_rate'] as const;
+/** Left blank, these are worked out by sheetTaxes.ts. */
+export const TAX_FIELDS = ['federal_tax', 'state_tax', 'social_security', 'medicare'] as const;
 const OPTIONAL_AMOUNTS = [
   'overtime_hours', 'overtime_rate', 'bonus', 'commission', 'health_insurance',
   'dental_insurance', 'vision_insurance', 'retirement_401k', 'other_deductions',
@@ -20,12 +21,33 @@ const YTD_FIELDS = [
 type TextField = (typeof TEXT_FIELDS)[number];
 type DateField = (typeof DATE_FIELDS)[number];
 type AmountField = (typeof REQUIRED_AMOUNTS)[number] | (typeof OPTIONAL_AMOUNTS)[number];
+export type TaxField = (typeof TAX_FIELDS)[number];
 type YtdField = (typeof YTD_FIELDS)[number];
 
-/** YTD columns are null when the sheet leaves them blank, so they can be worked out instead. */
+/** Tax and YTD columns are null when the sheet leaves them blank, so they can be worked out instead. */
 export type SheetRow = Record<TextField | DateField, string> &
   Record<AmountField, number> &
-  Record<YtdField, number | null>;
+  Record<TaxField | 'state_programs' | 'state_allowances' | YtdField, number | null> & {
+    /** Where it is in the spreadsheet. */
+    row_number: number;
+    pay_frequency: PayFrequency | null;
+    filing_status: FilingStatus | null;
+  };
+
+const PAY_FREQUENCIES: Record<string, PayFrequency> = {
+  weekly: 'weekly',
+  biweekly: 'bi-weekly',
+  everytwoweeks: 'bi-weekly',
+  semimonthly: 'semi-monthly',
+  twiceamonth: 'semi-monthly',
+  monthly: 'monthly',
+};
+const FILING_STATUSES: Record<string, FilingStatus> = {
+  single: 'single',
+  marriedfilingjointly: 'married_filing_jointly',
+  marriedfilingseparately: 'married_filing_separately',
+  headofhousehold: 'head_of_household',
+};
 
 export interface ValidationError {
   row: number;
@@ -43,7 +65,8 @@ const FIELD_MAP: Record<string, string> = {
 
 const label = (field: string) => field.replace(/_/g, ' ');
 const isBlank = (value: unknown) => value === undefined || value === null || String(value).trim() === '';
-const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+const letters = (value: string) => value.toLowerCase().replace(/[^a-z]/g, '');
+export const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 function toDate(value: unknown): string {
   if (isBlank(value)) return '';
@@ -86,7 +109,7 @@ export function readSheet(cells: unknown[][]): { rows: SheetRow[]; errors: Valid
       return column === -1 ? undefined : cellsInRow[column];
     };
     const fail = (field: string, message: string) => errors.push({ row: rowNumber, field, message });
-    const row: Record<string, string | number | null> = {};
+    const row: Record<string, string | number | null> = { row_number: rowNumber };
 
     TEXT_FIELDS.forEach((field) => { row[field] = toText(field, raw(field)); });
     (['first_name', 'last_name'] as const).forEach((field) => {
@@ -102,16 +125,27 @@ export function readSheet(cells: unknown[][]): { rows: SheetRow[]; errors: Valid
       }
     });
 
-    [...REQUIRED_AMOUNTS, ...OPTIONAL_AMOUNTS, ...YTD_FIELDS].forEach((field) => {
+    const frequency = toText('pay_frequency', raw('pay_frequency'));
+    row.pay_frequency = PAY_FREQUENCIES[letters(frequency)] ?? null;
+    if (frequency && !row.pay_frequency) {
+      fail('pay_frequency', 'Pay frequency must be Weekly, Bi-weekly, Semi-monthly or Monthly');
+    }
+    const status = toText('filing_status', raw('filing_status'));
+    row.filing_status = FILING_STATUSES[letters(status)] ?? null;
+    if (status && !row.filing_status) {
+      fail('filing_status', 'Filing status must be Single, Married filing jointly, Married filing separately or Head of household');
+    }
+
+    const keepBlank: readonly string[] = [...TAX_FIELDS, 'state_programs', 'state_allowances', ...YTD_FIELDS];
+    [...REQUIRED_AMOUNTS, ...OPTIONAL_AMOUNTS, ...keepBlank].forEach((field) => {
       const value = toAmount(raw(field));
       const required = (REQUIRED_AMOUNTS as readonly string[]).includes(field);
-      const isYtd = (YTD_FIELDS as readonly string[]).includes(field);
       if (value === null && required) {
         fail(field, `Missing required field: ${label(field)}. Enter 0 if there is none`);
       } else if (Number.isNaN(value)) {
         fail(field, `${label(field)} is not a number`);
       }
-      row[field] = value === null || Number.isNaN(value) ? (isYtd ? null : 0) : value;
+      row[field] = value === null || Number.isNaN(value) ? (keepBlank.includes(field) ? null : 0) : value;
     });
 
     if (Number(row.overtime_hours) > 0 && !row.overtime_rate) {
@@ -128,7 +162,7 @@ export function payTotals(row: SheetRow) {
   const overtimePay = cents(row.overtime_hours * row.overtime_rate);
   const grossPay = cents(regularPay + overtimePay + row.bonus + row.commission);
   const totalDeductions = cents(
-    row.federal_tax + row.state_tax + row.social_security + row.medicare +
+    row.federal_tax + row.state_tax + row.social_security + row.medicare + (row.state_programs || 0) +
     row.health_insurance + row.dental_insurance + row.vision_insurance +
     row.retirement_401k + row.other_deductions
   );

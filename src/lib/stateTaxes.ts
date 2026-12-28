@@ -424,7 +424,8 @@ export const STATE_RULES: Record<string, StateRule> = {
     figures: 'published',
     source: 'Pennsylvania REV-415',
     note: 'Local earned income tax is not included. Add it under Local Tax.',
-    annualTax: (pay) => pay * 0.0307,
+    // Pennsylvania taxes what goes into a 401(k), so this starts from gross pay.
+    annualTax: (_pay, { grossPay, periodsPerYear }) => grossPay * periodsPerYear * 0.0307,
   },
   RI: {
     figures: 'published',

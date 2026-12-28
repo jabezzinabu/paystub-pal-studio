@@ -78,7 +78,7 @@ export function useCreateEmployee() {
 type SheetEmployee = Pick<Employee,
   'employee_id_number' | 'first_name' | 'last_name' | 'email' | 'ssn_last_four' | 'address_line1' |
   'city' | 'state' | 'zip_code' | 'department' | 'pay_rate'
->;
+> & Partial<Pick<Employee, 'pay_frequency' | 'filing_status' | 'state_allowances'>>;
 
 /** Updates the employees already on file and adds the rest. Answers in the order it was given. */
 export function useSaveEmployees() {

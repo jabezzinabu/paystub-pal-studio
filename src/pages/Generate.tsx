@@ -9,10 +9,11 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { useCompany } from '@/hooks/useCompany';
-import { useSaveEmployees } from '@/hooks/useEmployees';
+import { useEmployees, useSaveEmployees } from '@/hooks/useEmployees';
 import { fetchYtdHistory, useCreatePaystubs } from '@/hooks/usePaystubs';
 import { useGeneratePdf } from '@/hooks/useGeneratePdf';
-import { findPerson, payTotals, readSheet, ytdFor, type SheetRow, type ValidationError } from '@/lib/payrollSheet';
+import { cents, findPerson, payTotals, readSheet, ytdFor, type SheetRow, type ValidationError } from '@/lib/payrollSheet';
+import { anyNeedTaxes, workOutTaxes, type TaxNote } from '@/lib/sheetTaxes';
 import { 
   Upload, 
   FileSpreadsheet, 
@@ -23,11 +24,21 @@ import {
   X
 } from 'lucide-react';
 
+const TAX_COLUMNS = [
+  ['federal_tax', 'Federal'],
+  ['state_tax', 'State'],
+  ['state_programs', 'State Programs'],
+  ['social_security', 'Social Security'],
+  ['medicare', 'Medicare'],
+] as const;
+
 export default function Generate() {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [parsedData, setParsedData] = useState<SheetRow[]>([]);
   const [errors, setErrors] = useState<ValidationError[]>([]);
+  const [taxNotes, setTaxNotes] = useState<TaxNote[]>([]);
+  const [workedOut, setWorkedOut] = useState(false);
   const [step, setStep] = useState<'upload' | 'preview' | 'generating' | 'complete'>('upload');
   const [progress, setProgress] = useState(0);
   const [generatedCount, setGeneratedCount] = useState(0);
@@ -35,6 +46,7 @@ export default function Generate() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const { data: company } = useCompany();
+  const { refetch: loadEmployees } = useEmployees();
   const saveEmployees = useSaveEmployees();
   const createPaystubs = useCreatePaystubs();
   const generatePdf = useGeneratePdf();
@@ -43,7 +55,7 @@ export default function Generate() {
     setFile(uploadedFile);
     
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
         const data = new Uint8Array(e.target?.result as ArrayBuffer);
         const workbook = XLSX.read(data, { type: 'array' });
@@ -60,9 +72,30 @@ export default function Generate() {
           return;
         }
 
-        const { rows: parsed, errors: validationErrors } = readSheet(jsonData);
+        let { rows: parsed, errors: validationErrors } = readSheet(jsonData);
+        let notes: TaxNote[] = [];
+        // Taxes need clean dates and amounts, so other problems get fixed first
+        const blankTaxes = validationErrors.length === 0 && anyNeedTaxes(parsed);
+        if (blankTaxes) {
+          try {
+            const [onFile, history] = await Promise.all([
+              loadEmployees({ throwOnError: true }),
+              fetchYtdHistory(company.id, parsed.map((row) => row.pay_date)),
+            ]);
+            ({ rows: parsed, errors: validationErrors, notes } = workOutTaxes(parsed, onFile.data || [], history));
+          } catch {
+            toast({
+              variant: 'destructive',
+              title: 'Could not work out the taxes',
+              description: 'Your employee records did not load. Upload the file again.',
+            });
+            return;
+          }
+        }
         setErrors(validationErrors);
         setParsedData(parsed);
+        setTaxNotes(notes);
+        setWorkedOut(blankTaxes && validationErrors.length === 0);
         setStep('preview');
 
         if (validationErrors.length === 0) {
@@ -86,7 +119,7 @@ export default function Generate() {
       }
     };
     reader.readAsArrayBuffer(uploadedFile);
-  }, [toast]);
+  }, [toast, company, loadEmployees]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -140,6 +173,10 @@ export default function Generate() {
         zip_code: row.zip_code || null,
         department: row.department || null,
         pay_rate: row.regular_rate || null,
+        // Only when given: a new employee otherwise gets the usual defaults
+        ...(row.pay_frequency && { pay_frequency: row.pay_frequency }),
+        ...(row.filing_status && { filing_status: row.filing_status }),
+        ...(row.state_allowances !== null && { state_allowances: row.state_allowances }),
       })));
       setProgress(40);
 
@@ -180,7 +217,8 @@ export default function Generate() {
             dental_insurance: row.dental_insurance,
             vision_insurance: row.vision_insurance,
             retirement_401k: row.retirement_401k,
-            other_deductions: row.other_deductions,
+            // Stubs have no line of their own for state programs
+            other_deductions: cents(row.other_deductions + (row.state_programs || 0)),
             total_deductions: totalDeductions,
             net_pay: netPay,
             ...ytd,
@@ -219,9 +257,13 @@ export default function Generate() {
     setFile(null);
     setParsedData([]);
     setErrors([]);
+    setTaxNotes([]);
+    setWorkedOut(false);
     setStep('upload');
     setProgress(0);
   };
+
+  const shownRows = workedOut ? parsedData : parsedData.slice(0, 5);
 
   return (
     <DashboardLayout>
@@ -263,7 +305,7 @@ export default function Generate() {
             <CardHeader>
               <CardTitle>Upload Spreadsheet</CardTitle>
               <CardDescription>
-                Upload your filled template file (Excel or CSV)
+                Upload your filled template file (Excel or CSV). Leave the tax columns blank and we'll work them out.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -344,10 +386,29 @@ export default function Generate() {
               </Alert>
             )}
 
+            {workedOut && (
+              <Alert className="mb-6">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Check the taxes before you generate</AlertTitle>
+                <AlertDescription>
+                  <p>We worked out the taxes you left blank. To change one, type it in your spreadsheet and upload it again.</p>
+                  {taxNotes.length > 0 && (
+                    <ul className="mt-2 list-disc space-y-1 pl-5">
+                      {taxNotes.map(({ message, rows }) => (
+                        <li key={message}>
+                          {message} <span className="text-muted-foreground">({rows.length === 1 ? 'Row' : 'Rows'} {rows.join(', ')})</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+
             <Card className="mb-6">
               <CardHeader>
                 <CardTitle>Data Preview</CardTitle>
-                <CardDescription>First 5 rows of your data</CardDescription>
+                <CardDescription>{workedOut ? 'Every row, with its taxes' : 'First 5 rows of your data'}</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
@@ -359,11 +420,14 @@ export default function Generate() {
                         <TableHead className="text-right">Regular Hours</TableHead>
                         <TableHead className="text-right">Rate</TableHead>
                         <TableHead className="text-right">Gross Pay</TableHead>
+                        {workedOut && TAX_COLUMNS.map(([field, name]) => (
+                          <TableHead key={field} className="text-right">{name}</TableHead>
+                        ))}
                         <TableHead className="text-right">Net Pay</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {parsedData.slice(0, 5).map((row, index) => {
+                      {shownRows.map((row, index) => {
                         const { grossPay, netPay } = payTotals(row);
 
                         return (
@@ -377,6 +441,9 @@ export default function Generate() {
                             <TableCell className="text-right">{row.regular_hours}</TableCell>
                             <TableCell className="text-right">${row.regular_rate.toFixed(2)}</TableCell>
                             <TableCell className="text-right">${grossPay.toFixed(2)}</TableCell>
+                            {workedOut && TAX_COLUMNS.map(([field]) => (
+                              <TableCell key={field} className="text-right">${(row[field] || 0).toFixed(2)}</TableCell>
+                            ))}
                             <TableCell className="text-right font-semibold">${netPay.toFixed(2)}</TableCell>
                           </TableRow>
                         );
@@ -384,9 +451,9 @@ export default function Generate() {
                     </TableBody>
                   </Table>
                 </div>
-                {parsedData.length > 5 && (
+                {parsedData.length > shownRows.length && (
                   <p className="text-sm text-muted-foreground mt-4 text-center">
-                    ...and {parsedData.length - 5} more records
+                    ...and {parsedData.length - shownRows.length} more records
                   </p>
                 )}
               </CardContent>

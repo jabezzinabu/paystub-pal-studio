@@ -42,7 +42,7 @@ export function AppSidebar() {
           </div>
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="font-semibold text-sidebar-foreground text-sm">PayStub Pro</span>
+              <span className="font-semibold text-sidebar-foreground text-sm">Paystub Buddy</span>
               <span className="text-xs text-sidebar-foreground/60 truncate max-w-[140px]">
                 {company?.name || "Loading..."}
               </span>
@@ -99,7 +99,7 @@ export function AppSidebar() {
 
       <SidebarFooter className="border-t border-sidebar-border">
         <div className="px-3 py-2 text-xs text-sidebar-foreground/50">
-          {!collapsed && "© 2026 PayStub Pro"}
+          {!collapsed && "© 2026 Paystub Buddy"}
         </div>
       </SidebarFooter>
     </Sidebar>
