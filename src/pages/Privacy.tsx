@@ -1,16 +1,19 @@
 import { Link } from 'react-router-dom';
+import { PublicFooter } from '@/components/PublicFooter';
 import { SUPPORT_EMAIL } from '@/lib/plan';
-import './landing.css';
+
 
 // DRAFT: written from what the code does today. The owner reads and approves it before it is published.
 export default function Privacy() {
   return (
-    <div className="lp">
-      <header className="lp-band lp-nav">
-        <Link className="lp-logo" to="/">Paystub Buddy</Link>
-        <nav><Link to="/auth">Sign in</Link></nav>
+    <div className="flex min-h-screen flex-col">
+      <header className="bg-canary px-4 md:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 py-3">
+          <Link className="text-lg font-extrabold tracking-tight" to="/">Paystub Buddy</Link>
+          <Link className="flex h-11 items-center font-semibold hover:underline" to="/auth">Sign in</Link>
+        </div>
       </header>
-      <main className="lp-band lp-text">
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 py-12 text-lg md:px-8 md:py-20 [&_a]:font-semibold [&_a]:text-pen [&_h2]:pt-5 [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:tracking-tight [&_p]:max-w-prose [&_ul]:max-w-prose [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
         <h1>Privacy</h1>
         <p>Payroll is personal. This is what Paystub Buddy keeps, why, and who else handles it.</p>
 
@@ -37,13 +40,14 @@ export default function Privacy() {
 
         <h2>Removing your information</h2>
         <p>
-          You can delete employees in the app.
+          You can delete employees in the app, and their stubs go with them.
           {SUPPORT_EMAIL && (
             <> To remove stubs or your whole account, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Please
             don’t send pay records or Social Security numbers by email.</>
           )}
         </p>
       </main>
+      <PublicFooter />
     </div>
   );
 }

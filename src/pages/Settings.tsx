@@ -160,7 +160,7 @@ export default function Settings() {
               <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                   <div className="space-y-2">
-                    <Label htmlFor="name">Company Name *</Label>
+                    <Label htmlFor="name">Company name</Label>
                     <Input id="name" {...form.register('name')} />
                     {form.formState.errors.name && (
                       <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
@@ -169,11 +169,11 @@ export default function Settings() {
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="address_line1">Address Line 1</Label>
+                      <Label htmlFor="address_line1">Address</Label>
                       <Input id="address_line1" {...form.register('address_line1')} placeholder="123 Main St" />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="address_line2">Address Line 2</Label>
+                      <Label htmlFor="address_line2">Suite or unit</Label>
                       <Input id="address_line2" {...form.register('address_line2')} placeholder="Suite 100" />
                     </div>
                   </div>
@@ -188,20 +188,20 @@ export default function Settings() {
                       <Input id="state" {...form.register('state')} placeholder="CA" maxLength={2} />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="zip_code">ZIP Code</Label>
+                      <Label htmlFor="zip_code">ZIP</Label>
                       <Input id="zip_code" {...form.register('zip_code')} placeholder="12345" />
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="ein">Employer Identification Number (EIN)</Label>
+                    <Label htmlFor="ein">EIN</Label>
                     <Input id="ein" {...form.register('ein')} placeholder="XX-XXXXXXX" />
-                    <p className="text-xs text-muted-foreground">Optional. Displayed on paystubs for tax purposes.</p>
+                    <p className="text-xs text-muted-foreground">Optional. Your tax number as an employer.</p>
                   </div>
 
                   <Button type="submit" disabled={updateCompany.isPending}>
                     {updateCompany.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                    Save Changes
+                    Save
                   </Button>
                 </form>
               </CardContent>

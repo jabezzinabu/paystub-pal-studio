@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Download, FileSpreadsheet, Loader2, Minus, Plus, UserPlus } from 'lucide-react';
+import { Download, FileSpreadsheet, Loader2, UserPlus } from 'lucide-react';
 import { AddPerson } from '@/components/AddPerson';
+import { HoursBox } from '@/components/HoursBox';
 import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { PaperStub, Rolling, money, shortDate } from '@/components/PaperStub';
 import { Button } from '@/components/ui/button';
@@ -250,7 +251,6 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
             {people.map(({ person, row, paid: isPaid, error, soFar, lastHours: before }) => {
               const entry = entryOf(person.id);
               const isOpen = person.id === shown.person.id;
-              const step = (by: number) => type(person.id, 'hours', String(Math.max(0, (Number(entry.hours) || 0) + by) || ''));
               return (
                 <li key={person.id} className={cn('-mx-3 border-t px-3 py-3 transition-colors', isOpen && 'bg-accent')}>
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_auto_7.5rem]">
@@ -261,16 +261,10 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
                         {soFar > 0 && `, ${money(soFar)} this year`}
                       </span>
                     </button>
-                    <div className="flex items-center rounded-xl border border-input bg-background">
-                      <button type="button" className="grid h-11 w-11 place-items-center" aria-label={`One hour less for ${person.first_name}`} onClick={() => step(-1)}><Minus className="h-4 w-4" /></button>
-                      <input
-                        id={`hours-${person.id}`} aria-label={`Hours for ${person.first_name} ${person.last_name}`}
-                        type="number" inputMode="decimal" min={0} step="any" placeholder={before ? String(before) : '0'}
-                        className="h-11 w-16 bg-transparent text-center text-lg font-bold text-pen placeholder:font-normal placeholder:text-muted-foreground/70 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-                        value={entry.hours} onFocus={() => setPicked(person.id)} onChange={(e) => type(person.id, 'hours', e.target.value)}
-                      />
-                      <button type="button" className="grid h-11 w-11 place-items-center" aria-label={`One hour more for ${person.first_name}`} onClick={() => step(1)}><Plus className="h-4 w-4" /></button>
-                    </div>
+                    <HoursBox
+                      id={`hours-${person.id}`} name={`${person.first_name} ${person.last_name}`} value={entry.hours}
+                      placeholder={before ? String(before) : '0'} onFocus={() => setPicked(person.id)} onChange={(hours) => type(person.id, 'hours', hours)}
+                    />
                     <div className="col-span-2 flex justify-between text-lg font-bold sm:col-span-1 sm:block sm:text-right">
                       <span className="text-base font-normal text-muted-foreground sm:hidden">Take-home</span>
                       {error || !isPaid ? <span className="font-normal text-muted-foreground">{error ? 'Not yet' : money(0)}</span> : <Rolling value={payTotals(row).netPay} />}

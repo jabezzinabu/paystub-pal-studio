@@ -80,14 +80,6 @@ export default function Generate() {
         setWorkedOut(filledIn);
         setStep('preview');
 
-        if (validationErrors.length === 0) {
-        } else {
-          toast({
-            variant: 'destructive',
-            title: 'Validation errors found',
-            description: `${validationErrors.length} issues need to be resolved before generating paystubs.`,
-          });
-        }
       } catch (error) {
         toast({
           variant: 'destructive',

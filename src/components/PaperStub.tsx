@@ -50,10 +50,16 @@ interface PaperStubProps {
   sample?: boolean;
   /** Shown in place of the state tax when it still has to be typed in. */
   stateTaxMissing?: boolean;
+  /** Only gross pay, taxes and take-home, with the yearly column marked. */
+  brief?: boolean;
 }
 
-export function PaperStub({ printKey, name, company, figures: stub, sample, stateTaxMissing, ...dates }: PaperStubProps) {
-  const lines: Array<{ label: string; now: number; year?: number; always?: boolean }> = [
+export function PaperStub({ printKey, name, company, figures: stub, sample, stateTaxMissing, brief, ...dates }: PaperStubProps) {
+  const year = stub.ytd_gross_pay - stub.ytd_net_pay;
+  const lines: Array<{ label: string; now: number; year?: number; always?: boolean }> = brief ? [
+    { label: 'Gross pay', now: stub.gross_pay, year: stub.ytd_gross_pay, always: true },
+    { label: 'Taxes', now: stub.total_deductions, year, always: true },
+  ] : [
     { label: `${stub.regular_hours} hours at ${money(stub.regular_rate)}`, now: stub.regular_pay, always: true },
     { label: `${stub.overtime_hours} overtime at ${money(stub.overtime_rate)}`, now: stub.overtime_pay },
     { label: 'Bonus', now: stub.bonus },
@@ -88,7 +94,7 @@ export function PaperStub({ printKey, name, company, figures: stub, sample, stat
               <span className="-rotate-3 rounded-md border-2 border-pen px-2 py-0.5 text-sm font-bold text-pen">Sample</span>
             )}
           </div>
-          <table>
+          <table className={brief ? 'by-year' : undefined}>
             <thead>
               <tr><th /><th>This check</th><th>This year</th></tr>
             </thead>

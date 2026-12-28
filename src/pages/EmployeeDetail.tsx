@@ -165,7 +165,7 @@ export default function EmployeeDetail() {
         <Dialog open={showEmployeeForm} onOpenChange={setShowEmployeeForm}>
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Edit Employee: {employee.first_name} {employee.last_name}</DialogTitle>
+              <DialogTitle>Edit {employee.first_name} {employee.last_name}</DialogTitle>
             </DialogHeader>
             <EmployeeEditForm
               employee={employee}
@@ -197,11 +197,11 @@ export default function EmployeeDetail() {
                     <span>{employee.email || '--'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">SSN (Last 4)</span>
+                    <span className="text-muted-foreground">Last 4 digits of SSN</span>
                     <span>{employee.ssn_last_four ? `***-**-${employee.ssn_last_four}` : '--'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Employee ID</span>
+                    <span className="text-muted-foreground">Employee number</span>
                     <span>{employee.employee_id_number || '--'}</span>
                   </div>
                 </CardContent>
@@ -225,7 +225,7 @@ export default function EmployeeDetail() {
                     </div>
                   )}
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">City, State ZIP</span>
+                    <span className="text-muted-foreground">City, state, ZIP</span>
                     <span>
                       {[employee.city, employee.state, employee.zip_code].filter(Boolean).join(', ') || '--'}
                     </span>
@@ -241,15 +241,15 @@ export default function EmployeeDetail() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Pay Rate</span>
+                    <span className="text-muted-foreground">Hourly rate</span>
                     <span>{formatCurrency(employee.pay_rate)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Pay Frequency</span>
+                    <span className="text-muted-foreground">Paid</span>
                     <span className="capitalize">{employee.pay_frequency?.replace('-', ' ') || '--'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Filing Status</span>
+                    <span className="text-muted-foreground">Filing status</span>
                     <span className="capitalize">{employee.filing_status?.replace(/_/g, ' ') || '--'}</span>
                   </div>
                 </CardContent>
@@ -263,7 +263,7 @@ export default function EmployeeDetail() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Hire Date</span>
+                    <span className="text-muted-foreground">Hire date</span>
                     <span>{employee.hire_date ? format(parsePayDate(employee.hire_date), 'MMM d, yyyy') : '--'}</span>
                   </div>
                   <div className="flex justify-between">
@@ -271,7 +271,7 @@ export default function EmployeeDetail() {
                     <span>{employee.department || '--'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Job Title</span>
+                    <span className="text-muted-foreground">Job title</span>
                     <span>{employee.job_title || '--'}</span>
                   </div>
                 </CardContent>

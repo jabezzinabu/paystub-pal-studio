@@ -59,6 +59,11 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
   * {
     @apply border-border;
   }
@@ -105,7 +110,7 @@
   }
 
   .stub table {
-    @apply w-full border-collapse text-[0.9375rem];
+    @apply w-full border-collapse text-sm sm:text-[0.9375rem];
   }
 
   .stub th {
@@ -116,19 +121,37 @@
     @apply py-1.5 text-right;
   }
 
+  .stub :is(th, td) + :is(th, td) {
+    @apply pl-3;
+  }
+
   .stub th:first-child,
   .stub td:first-child {
-    @apply pr-3 text-left;
+    @apply text-left;
   }
 
   .stub .total td {
-    @apply border-t-2 border-foreground pb-8 pt-3 text-[1.0625rem] font-extrabold;
+    @apply border-t-2 border-foreground pb-8 pt-3 text-[0.9375rem] font-extrabold sm:text-[1.0625rem];
+  }
+
+  /* The column that adds itself up */
+  .stub .by-year :is(th, td):last-child {
+    @apply bg-accent pr-2;
   }
 }
 
 @keyframes print {
   from {
     transform: translateY(-101%);
+  }
+}
+
+/* The moving parts of the public page */
+@layer components {
+  .tear {
+    @apply bg-white text-foreground;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), 90% 100%, 80% calc(100% - 7px), 70% 100%, 60% calc(100% - 7px),
+      50% 100%, 40% calc(100% - 7px), 30% 100%, 20% calc(100% - 7px), 10% 100%, 0 calc(100% - 7px));
   }
 }
 
