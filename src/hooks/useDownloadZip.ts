@@ -1,5 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
+import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
+import { saveFile } from '@/lib/saveFile';
 
 /** Makes a zip of the stubs and starts its download. */
 export function useDownloadZip() {
@@ -13,11 +15,8 @@ export function useDownloadZip() {
       });
 
       if (error) throw error;
-      const zip = data as { success: boolean; download_url: string; files_count: number };
-      if (!zip.download_url) throw new Error('No file came back. Please try again.');
-      // Phones block a new tab this long after the tap, so the download starts in this one
-      window.location.assign(zip.download_url);
-      return zip;
+      if (!(data instanceof Blob) || data.size === 0) throw new Error('No file came back. Please try again.');
+      saveFile(data, 'application/zip', `paystubs-${format(new Date(), 'yyyy-MM-dd')}.zip`);
     },
   });
 }

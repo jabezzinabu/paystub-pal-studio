@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.parse-paystub-pdf]
 verify_jwt = false
+
+[functions.delete-people]
+verify_jwt = false
+
+[functions.download-paystub-pdf]
+verify_jwt = false

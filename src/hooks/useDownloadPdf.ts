@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { saveFile } from '@/lib/saveFile';
 import { useGeneratePdf } from './useGeneratePdf';
 
 /** Draws a stub's PDF fresh and downloads it. */
@@ -18,14 +19,7 @@ export function useDownloadPdf() {
       if (!data?.pdf_base64) throw new Error('No PDF came back. Please try again.');
 
       const bytes = Uint8Array.from(atob(data.pdf_base64), (letter) => letter.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = data.filename || `paystub-${paystubId}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      saveFile(bytes, 'application/pdf', data.filename || `paystub-${paystubId}.pdf`);
     },
   });
 }

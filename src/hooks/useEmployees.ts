@@ -140,38 +140,15 @@ export function useUpdateEmployee() {
   });
 }
 
-export function useDeleteEmployee() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('employees')
-        .delete()
-        .eq('id', id);
-
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['employees'] });
-    },
-  });
-}
-
-export function useBulkDeleteEmployees() {
+/** Deletes people with their stubs, their yearly totals and their saved PDFs. */
+export function useDeletePeople() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      const { error } = await supabase
-        .from('employees')
-        .delete()
-        .in('id', ids);
-
-      if (error) throw error;
+      const { error } = await supabase.functions.invoke('delete-people', { body: { employee_ids: ids } });
+      if (error) throw new Error('They couldn’t be deleted. Please try again.');
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['employees'] });
-    },
+    onSuccess: () => queryClient.invalidateQueries(),
   });
 }
