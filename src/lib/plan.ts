@@ -4,5 +4,5 @@
 export const MONTHLY_PRICE = 19;
 export const EMPLOYEE_LIMIT = 25;
 
-/** Shown on the public pages when set. Fill this in before publishing: payroll customers need a way to reach us. */
-export const SUPPORT_EMAIL: string = '';
+/** Where customer questions go for now. Change it here and every public page follows. */
+export const SUPPORT_EMAIL = 'hello@regrowcleaning.com';

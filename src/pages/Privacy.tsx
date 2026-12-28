@@ -38,7 +38,8 @@ export default function Privacy() {
         <h2>Removing your information</h2>
         <p>
           You can delete employees in the app.
-          {SUPPORT_EMAIL ? <> To remove stubs or your whole account, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</> : null}
+          {' '}To remove stubs or your whole account, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Please
+          don’t send pay records or Social Security numbers by email.
         </p>
       </main>
     </div>
