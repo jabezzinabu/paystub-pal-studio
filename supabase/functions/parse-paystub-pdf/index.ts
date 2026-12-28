@@ -3,11 +3,15 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-setup-key',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
 const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
+
+// A longer document costs more to read. Base64 is about a third bigger than the file.
+const MAX_PDF_MB = 10;
+const MAX_BASE64_LENGTH = MAX_PDF_MB * 1024 * 1024 * 4 / 3;
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -49,11 +53,39 @@ serve(async (req) => {
       );
     }
 
+    if (typeof pdfBase64 !== 'string' || pdfBase64.length > MAX_BASE64_LENGTH) {
+      return new Response(
+        JSON.stringify({ error: `Upload a PDF of ${MAX_PDF_MB} MB or less` }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     if (!LOVABLE_API_KEY) {
       console.error('LOVABLE_API_KEY not configured');
       return new Response(
         JSON.stringify({ error: 'AI service not configured' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Counted before the AI is called. If the count can't be made, nothing is read.
+    const { data: read, error: readError } = await supabase
+      .rpc('start_pdf_read', { _company_id: profile.company_id })
+      .single();
+    if (readError || !read) {
+      console.error('Error counting PDF read:', readError?.code);
+      return new Response(
+        JSON.stringify({ error: 'Failed to process document' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    if (read.outcome !== 'ok') {
+      const error = read.outcome === 'company_limit'
+        ? 'You have used your 3 free PDF reads. Upload a spreadsheet instead, which has no limit.'
+        : 'PDF reads are used up for this month. Upload a spreadsheet instead, which has no limit.';
+      return new Response(
+        JSON.stringify({ error }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
@@ -190,7 +222,7 @@ If a value cannot be found, use 0 (zero), NOT null. All numeric fields must be n
 This may be an individual paystub OR a multi-employee payroll report/register.
 Look carefully for YTD (Year-to-Date) columns and values.
 Return complete data as JSON for every employee found.
-File name: ${fileName || 'document.pdf'}`
+File name: ${String(fileName || 'document.pdf').slice(0, 200)}`
               },
               {
                 type: 'image_url',
@@ -206,7 +238,12 @@ File name: ${fileName || 'document.pdf'}`
 
     if (!response.ok) {
       console.error('AI API error, status:', response.status);
-      
+
+      // The AI turned the request away, so give the read back.
+      if (read.read_id) {
+        await supabase.from('pdf_reads').delete().eq('id', read.read_id);
+      }
+
       if (response.status === 429) {
         return new Response(
           JSON.stringify({ error: 'Rate limit exceeded. Please try again in a moment.' }),

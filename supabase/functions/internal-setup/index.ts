@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-setup-key',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
@@ -13,27 +13,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const setupKey = req.headers.get('x-setup-key')
-    const expectedKey = Deno.env.get('INTERNAL_SETUP_KEY')
-    
-    // The key lives only in the function's secrets, never in the code.
-    if (!expectedKey) {
-      console.error('INTERNAL_SETUP_KEY is not set')
-      return new Response(JSON.stringify({ error: 'Company setup is not switched on yet' }), {
-        status: 503,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      })
-    }
-
-    if (setupKey !== expectedKey) {
-      console.log('Unauthorized: Invalid setup key')
-      return new Response(JSON.stringify({ error: 'Unauthorized - Invalid setup key' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      })
-    }
-
-    // Use service role to bypass RLS
+    // Anyone signed in can open one company of their own. Uses the service role to bypass RLS.
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -97,10 +77,12 @@ Deno.serve(async (req) => {
 
     // 2. Link the user to it, then 3. make them its admin. Without both, the account can't be
     // used and the user can no longer repair it themselves, so take the company back out.
+    // Only an account with no company is linked, so two requests at once can't open two.
     const { data: linked, error: profileError } = await supabaseAdmin
       .from('profiles')
       .update({ company_id: company.id })
       .eq('user_id', userId)
+      .is('company_id', null)
       .select('id')
 
     const { error: roleError } = profileError || !linked?.length
@@ -111,7 +93,7 @@ Deno.serve(async (req) => {
 
     if (profileError || !linked?.length || roleError) {
       console.error('Error linking company:', profileError?.code || roleError?.code || 'no profile')
-      await supabaseAdmin.from('profiles').update({ company_id: null }).eq('user_id', userId)
+      await supabaseAdmin.from('profiles').update({ company_id: null }).eq('user_id', userId).eq('company_id', company.id)
       await supabaseAdmin.from('companies').delete().eq('id', company.id)
       return new Response(JSON.stringify({ error: 'The company could not be set up. Please try again.' }), {
         status: 500,

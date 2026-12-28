@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
-import { Building2, Loader2, ArrowRight, Key } from 'lucide-react';
+import { Building2, Loader2, ArrowRight } from 'lucide-react';
 
 const US_STATES = [
   'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
@@ -19,7 +19,6 @@ const US_STATES = [
 ];
 
 export default function Onboarding() {
-  const [setupKey, setSetupKey] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
@@ -53,15 +52,6 @@ export default function Onboarding() {
       return;
     }
 
-    if (!setupKey.trim()) {
-      toast({
-        variant: 'destructive',
-        title: 'Setup key required',
-        description: 'Please enter the internal setup key.',
-      });
-      return;
-    }
-
     if (!user) {
       toast({
         variant: 'destructive',
@@ -86,9 +76,6 @@ export default function Onboarding() {
             ein: formData.ein || null,
             logo_url: null,
           },
-        },
-        headers: {
-          'x-setup-key': setupKey,
         },
       });
 
@@ -155,25 +142,6 @@ export default function Onboarding() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Internal Setup Key */}
-              <div className="space-y-2 p-3 bg-muted/50 rounded-lg border border-dashed">
-                <Label htmlFor="setupKey" className="flex items-center gap-2">
-                  <Key className="h-4 w-4" />
-                  Internal Setup Key *
-                </Label>
-                <Input
-                  id="setupKey"
-                  type="password"
-                  placeholder="Enter setup key"
-                  value={setupKey}
-                  onChange={(e) => setSetupKey(e.target.value)}
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  The key you were given for setting up a company.
-                </p>
-              </div>
-
               <div className="space-y-2">
                 <Label htmlFor="name">Company Name *</Label>
                 <Input
