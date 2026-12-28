@@ -1,5 +1,22 @@
 // Draws one stub as a one-page PDF, with no libraries, so it can be run and checked on its own.
 
+/** Lines whose yearly amount isn't saved with a stub, so it's added up from the year's stubs. */
+const YEAR_LINES = [
+  'regular_pay', 'overtime_pay', 'bonus', 'commission', 'other_earnings',
+  'health_insurance', 'dental_insurance', 'vision_insurance', 'retirement_401k', 'other_deductions',
+] as const;
+export type YearLines = Record<(typeof YEAR_LINES)[number], number>;
+
+/**
+ * Adds up each line for the year. Gives nothing back when the stubs don't make up the whole of the year's
+ * gross pay, as when an employer started mid-year from totals alone. A blank is better than a wrong number.
+ */
+export function addUpYear(stubs: ({ gross_pay: number | null } & Partial<Record<keyof YearLines, number | null>>)[], ytdGross: number): YearLines | null {
+  const sum = (field: keyof YearLines | 'gross_pay') => Math.round(stubs.reduce((all, stub) => all + (stub[field] || 0), 0) * 100) / 100;
+  if (Math.abs(sum('gross_pay') - ytdGross) >= 0.01) return null;
+  return Object.fromEntries(YEAR_LINES.map((field) => [field, sum(field)])) as YearLines;
+}
+
 export interface PaystubData {
   company: {
     name: string;
@@ -51,6 +68,7 @@ export interface PaystubData {
   ytd_social_security: number;
   ytd_medicare: number;
   ytd_net_pay: number;
+  year_lines?: YearLines | null;
 }
 
 const money = (amount: number) =>
@@ -260,16 +278,24 @@ function drawStub(data: PaystubData, madeOn: Date): string {
     if (year !== undefined) page.rightText(money(year), YEAR, y, { size, bold: true, maxWidth: YEAR - YEAR_LEFT - 4 });
   };
 
+  const { year_lines: year } = data;
+  /** A line that's left out when there's nothing in it, for this check or for the year. */
+  const maybe = (label: string, field: keyof YearLines) => {
+    if (data[field] > 0 || (year && year[field] > 0)) row(label, data[field], year?.[field]);
+  };
+
   // Someone paid a fixed amount has no hours to show
   const paidByHour = data.regular_hours > 0;
   heading('Pay', paidByHour || data.overtime_hours > 0);
-  row('Regular pay', data.regular_pay, undefined, paidByHour ? data.regular_hours : undefined, paidByHour ? data.regular_rate : undefined);
+  row('Regular pay', data.regular_pay, year?.regular_pay, paidByHour ? data.regular_hours : undefined, paidByHour ? data.regular_rate : undefined);
   if (data.overtime_hours > 0 || data.overtime_pay > 0) {
-    row('Overtime', data.overtime_pay, undefined, data.overtime_hours, data.overtime_rate);
+    row('Overtime', data.overtime_pay, year?.overtime_pay, data.overtime_hours, data.overtime_rate);
+  } else {
+    maybe('Overtime', 'overtime_pay');
   }
-  if (data.bonus > 0) row('Bonus', data.bonus);
-  if (data.commission > 0) row('Commission', data.commission);
-  if (data.other_earnings > 0) row('Other pay', data.other_earnings);
+  maybe('Bonus', 'bonus');
+  maybe('Commission', 'commission');
+  maybe('Other pay', 'other_earnings');
   total('Gross pay', data.gross_pay, data.ytd_gross_pay);
 
   y -= 34;
@@ -278,12 +304,14 @@ function drawStub(data: PaystubData, madeOn: Date): string {
   row('State income tax', data.state_tax, data.ytd_state_tax);
   row('Social Security', data.social_security, data.ytd_social_security);
   row('Medicare', data.medicare, data.ytd_medicare);
-  if (data.health_insurance > 0) row('Health insurance', data.health_insurance);
-  if (data.dental_insurance > 0) row('Dental insurance', data.dental_insurance);
-  if (data.vision_insurance > 0) row('Vision insurance', data.vision_insurance);
-  if (data.retirement_401k > 0) row('401(k)', data.retirement_401k);
-  if (data.other_deductions > 0) row('Other deductions', data.other_deductions);
-  total('Total taken out', data.total_deductions);
+  maybe('Health insurance', 'health_insurance');
+  maybe('Dental insurance', 'dental_insurance');
+  maybe('Vision insurance', 'vision_insurance');
+  maybe('401(k)', 'retirement_401k');
+  maybe('Other deductions', 'other_deductions');
+  // Take-home is what's left of gross, so the difference is all that was taken out
+  const takenOut = data.ytd_net_pay > 0 && data.ytd_gross_pay >= data.ytd_net_pay ? data.ytd_gross_pay - data.ytd_net_pay : undefined;
+  total('Total taken out', data.total_deductions, takenOut);
 
   y -= 34;
   page.line(y + 20, INK, 1.25);

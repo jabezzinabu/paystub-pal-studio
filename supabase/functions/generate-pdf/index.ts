@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { generatePdfBytes, type PaystubData } from "./stubPdf.ts";
+import { addUpYear, generatePdfBytes, type PaystubData } from "./stubPdf.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -112,6 +112,18 @@ serve(async (req) => {
         continue;
       }
 
+      // Every stub of this person's year so far, this one included
+      const { data: soFar } = await supabase
+        .from('paystubs')
+        .select(`
+          gross_pay, regular_pay, overtime_pay, bonus, commission, other_earnings,
+          health_insurance, dental_insurance, vision_insurance, retirement_401k, other_deductions
+        `)
+        .eq('company_id', profile.company_id)
+        .eq('employee_id', paystub.employee_id)
+        .gte('pay_date', `${paystub.pay_date.slice(0, 4)}-01-01`)
+        .lte('pay_date', paystub.pay_date);
+
       const paystubData: PaystubData = {
         company: {
           name: company.name,
@@ -153,6 +165,7 @@ serve(async (req) => {
         ytd_social_security: paystub.ytd_social_security || 0,
         ytd_medicare: paystub.ytd_medicare || 0,
         ytd_net_pay: paystub.ytd_net_pay || 0,
+        year_lines: addUpYear(soFar || [], paystub.ytd_gross_pay || 0),
       };
 
       // Generate actual PDF bytes
