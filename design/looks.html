@@ -7,7 +7,8 @@
 <style>
 *{box-sizing:border-box;min-width:0}
 html{color-scheme:light}
-body{margin:0;overflow-x:clip;font:16px/1.5 var(--font);background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+body{margin:0;overflow-x:clip;font:16px/1.5 var(--font);background:var(--bg);color:var(--ink)}
+body[data-look=bars]{font-variant-numeric:tabular-nums}
 body[data-look=paper]{--font:"Schibsted Grotesk",system-ui,sans-serif;--bg:#fff;--ink:#17150f;--soft:#6b675c;--line:#e7e4da;--field:#ffd21f;--act:#17150f;--on:#fff;--pen:#1b49d6;--pickbg:#17150f;--pickink:#fff}
 body[data-look=bars]{--font:"Hanken Grotesk",system-ui,sans-serif;--bg:#103c37;--ink:#f1fbf6;--soft:#a5cbbf;--line:#28584f;--field:#184a43;--act:#ffb48c;--on:#2b1408;--pen:#ffb48c;--pickbg:#0a2a26;--pickink:#f1fbf6}
 button,input,select{font:inherit;color:inherit}
@@ -48,7 +49,7 @@ label.st select{color:var(--ink)}
 .net{text-align:right;font-weight:700;font-size:19px}
 .foot{position:sticky;bottom:0;margin:auto max(-3vw,-60px) 0;padding:16px max(16px,3vw);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;background:#fff;border-top:1px solid var(--ink)}
 .foot p{line-height:1.2}.foot p b{display:block;font-size:26px;letter-spacing:-.02em}
-.foot p span{color:var(--soft);font-size:14px}
+.foot p>span{color:var(--soft);font-size:14px}
 .field{background:var(--field);padding:clamp(24px,4vw,56px) max(16px,3vw);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .slot{width:min(100%,470px);height:16px;border-radius:9px;background:var(--ink);position:relative;z-index:2;box-shadow:0 3px 0 #00000026}
 .out{width:min(calc(100% - 28px),440px);overflow:hidden;padding:0 0 22px}
@@ -64,7 +65,7 @@ label.st select{color:var(--ink)}
 .stub td,.stub th{padding:7px 0;text-align:right;font-size:15px}
 .stub th{color:var(--soft);font-weight:400;font-size:14px;padding-top:12px}
 .stub td:first-child,.stub th:first-child,.sheet td:first-child,.sheet th:first-child{text-align:left}
-.stub .home td{border-top:2px solid #17150f;font-weight:800;font-size:19px;padding:12px 0 26px}
+.stub .home td{border-top:2px solid #17150f;font-weight:800;font-size:17px;padding:13px 0 28px}
 .hit{animation:hit .9s}
 @keyframes hit{0%{background:#ffe88a}}
 .paper .names{display:grid;gap:0;margin-bottom:24px}
@@ -86,7 +87,7 @@ label.st select{color:var(--ink)}
 .fill{position:absolute;inset:0 auto 0 0;display:flex;gap:2px;border-radius:14px;overflow:hidden;transition:width .35s cubic-bezier(.2,.9,.3,1.1)}
 .fill i{display:flex;align-items:center;padding-left:14px;font-style:normal;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;transition:flex-grow .35s}
 .fill .h{background:#ffb48c;color:#2b1408}.fill .t{background:#7fb8a6;color:#0a2a26;padding-left:10px}
-.track .grip{position:absolute;top:10px;bottom:10px;width:6px;margin-left:-13px;border-radius:3px;background:#2b140899;transition:left .35s cubic-bezier(.2,.9,.3,1.1);pointer-events:none}
+.track .grip{position:absolute;top:14px;bottom:14px;width:4px;margin-left:-8px;border-radius:3px;background:#2b140899;transition:left .35s cubic-bezier(.2,.9,.3,1.1);pointer-events:none}
 .track input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
 .track:focus-within{outline:3px solid #fff;outline-offset:2px}
 .lane .net{font-weight:600;font-size:22px}
