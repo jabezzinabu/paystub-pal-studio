@@ -32,6 +32,7 @@ export default function Privacy() {
         <ul>
           <li>Lovable hosts the app, its database and its files, and counts visits to the site</li>
           <li>Google signs you in, if you choose Continue with Google</li>
+          <li>Stripe takes the payment, if you start a monthly plan. It gets your email and card details. We never see your card number</li>
           <li>If you import old stubs from a PDF, the file is sent through Lovable to a Google AI model that reads it. Spreadsheets are read in your own browser and aren’t sent to AI</li>
         </ul>
 

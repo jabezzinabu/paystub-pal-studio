@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { useCompany } from '@/hooks/useCompany';
 import { NavLink } from '@/components/NavLink';
+import { PlanNotice } from '@/components/PlanNotice';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const PAGES = [
@@ -64,6 +65,7 @@ export function DashboardLayout({ children, bleed }: DashboardLayoutProps) {
           Sign out
         </button>
       </header>
+      <PlanNotice />
       <main className={bleed ? 'flex flex-1 flex-col' : 'mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-8 md:py-12'}>
         {children}
       </main>

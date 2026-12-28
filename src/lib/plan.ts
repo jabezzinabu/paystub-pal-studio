@@ -1,6 +1,7 @@
 // The one place the public pages take the price and contact from.
 // Price approved by the owner on Dec 28, 2026.
-// The app has no billing yet, so the pages promise that nobody is charged without choosing to be.
+// Stripe charges what supabase/functions/billing/index.ts says, so change the price there too.
+// Nobody is charged without choosing to subscribe, as the pages promise.
 export const MONTHLY_PRICE = 19;
 export const EMPLOYEE_LIMIT = 25;
 
