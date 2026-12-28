@@ -28,8 +28,8 @@ const CHOICES = [
     name: 'A pay stub website',
     points: [
       'Usually charges for every stub',
-      'Often keeps nothing, so you type your crew in again',
-      'You keep track of each person’s year-to-date totals',
+      'Some delete your details afterward, so you type the crew in again',
+      'You work out and enter each person’s year-to-date totals',
     ],
   },
   {
@@ -305,11 +305,12 @@ export default function Landing() {
       </main>
 
       <footer className="lp-band lp-foot">
-        <p>Paystub Buddy makes pay stubs for employers. It doesn’t file taxes, move money or give tax advice.</p>
+        <p>Paystub Buddy makes pay stubs for employers. It doesn’t file taxes, move money or give tax advice.
+          When you write to us, please leave out pay records and Social Security numbers.</p>
         <nav>
           <Link to="/privacy">Privacy</Link>
           <Link to="/auth">Sign in</Link>
-          {SUPPORT_EMAIL && <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </nav>
       </footer>
     </div>
