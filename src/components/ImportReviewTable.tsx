@@ -91,10 +91,22 @@ export function ImportReviewTable({
       state_allowances: emp.state_allowances ?? matchedEmp?.state_allowances ?? 0,
     });
 
+    const tax_notes = [...result.stateNotes];
+    if (!emp.state && !matchedEmp?.state) {
+      tax_notes.unshift('No state was found for this employee, so Texas was assumed. Pick the right state and calculate again.');
+    }
+    if (result.statePrograms && emp.current_other_deductions > 0) {
+      tax_notes.push('Check that Other Ded. does not already include the same state programs.');
+    }
+
     return {
       ...emp,
       current_federal_tax: result.federalTax,
-      current_state_tax: result.stateTax,
+      // What the payroll report said stays in place when the app can't work the amount out.
+      current_state_tax: result.stateTax ?? emp.current_state_tax,
+      current_state_programs: result.statePrograms ?? emp.current_state_programs ?? 0,
+      tax_notes,
+      state_tax_by_hand: result.stateTax === null,
       current_social_security: result.socialSecurity,
       current_medicare: result.medicare,
       use_calculated_taxes: true,
@@ -136,6 +148,8 @@ export function ImportReviewTable({
     { key: 'current_gross_pay', label: 'Gross Pay' },
     { key: 'current_federal_tax', label: 'Federal Tax' },
     { key: 'current_state_tax', label: 'State Tax' },
+    { key: 'current_local_tax', label: 'Local Tax' },
+    { key: 'current_state_programs', label: 'State Programs' },
     { key: 'current_social_security', label: 'Social Security' },
     { key: 'current_medicare', label: 'Medicare' },
     { key: 'current_other_deductions', label: 'Other Ded.' },
@@ -202,11 +216,16 @@ export function ImportReviewTable({
                       </div>
                       <div className="text-right">
                         <div className="text-sm text-muted-foreground">Net Pay</div>
-                        <div className="font-semibold text-green-600">{formatCurrency(emp.current_gross_pay - emp.current_federal_tax - emp.current_state_tax - emp.current_social_security - emp.current_medicare - emp.current_other_deductions)}</div>
+                        <div className="font-semibold text-green-600">{formatCurrency(emp.current_gross_pay - emp.current_federal_tax - emp.current_state_tax - (emp.current_local_tax || 0) - (emp.current_state_programs || 0) - emp.current_social_security - emp.current_medicare - emp.current_other_deductions)}</div>
                       </div>
                       {emp.use_calculated_taxes && (
                         <Badge variant="secondary" className="bg-blue-100 text-blue-700">
                           <Sparkles className="w-3 h-3 mr-1" /> Calculated
+                        </Badge>
+                      )}
+                      {emp.state_tax_by_hand && (
+                        <Badge variant="destructive">
+                          <AlertCircle className="w-3 h-3 mr-1" /> Enter state tax
                         </Badge>
                       )}
                       {getConfidenceBadge(emp.confidence)}
@@ -244,7 +263,13 @@ export function ImportReviewTable({
                         <Label className="text-xs">State</Label>
                         <Select
                           value={emp.state || matchedEmp?.state || 'TX'}
-                          onValueChange={(value) => updateEmployee(index, { state: value })}
+                          onValueChange={(value) => updateEmployee(index, {
+                            state: value,
+                            // Amounts worked out for the old state don't carry over.
+                            ...(emp.use_calculated_taxes
+                              ? { current_state_tax: 0, current_state_programs: 0, tax_notes: ['The state changed. Calculate the taxes again.'], state_tax_by_hand: true }
+                              : {}),
+                          })}
                         >
                           <SelectTrigger>
                             <SelectValue />
@@ -285,7 +310,7 @@ export function ImportReviewTable({
                     {/* Current Period Values */}
                     <div>
                       <h4 className="text-sm font-medium mb-2">Current Period</h4>
-                      <div className="grid grid-cols-2 md:grid-cols-7 gap-2">
+                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-9 gap-2">
                         {currentFields.map(f => (
                           <div key={f.key}>
                             <Label className="text-xs text-muted-foreground">{f.label}</Label>
@@ -293,12 +318,20 @@ export function ImportReviewTable({
                               type="number"
                               step="0.01"
                               className="h-8 text-sm"
-                              value={emp[f.key as keyof ExtractedEmployee] as number}
-                              onChange={(e) => updateEmployee(index, { [f.key]: parseFloat(e.target.value) || 0 })}
+                              value={(emp[f.key as keyof ExtractedEmployee] as number | undefined) ?? 0}
+                              onChange={(e) => updateEmployee(index, {
+                                [f.key]: parseFloat(e.target.value) || 0,
+                                ...(f.key === 'current_state_tax' ? { state_tax_by_hand: false } : {}),
+                              })}
                             />
                           </div>
                         ))}
                       </div>
+                      {emp.tax_notes && emp.tax_notes.length > 0 && (
+                        <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                          {emp.tax_notes.map(note => <li key={note}>{note}</li>)}
+                        </ul>
+                      )}
                     </div>
 
                     {/* YTD Cross-Reference */}

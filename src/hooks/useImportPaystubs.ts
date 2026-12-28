@@ -38,12 +38,17 @@ export interface ExtractedEmployee {
   current_federal_tax: number;
   current_state_tax: number;
   current_local_tax: number;
+  /** State disability, paid leave and similar programs. Only set by the tax calculator or by hand. */
+  current_state_programs?: number;
   current_social_security: number;
   current_medicare: number;
   current_other_deductions: number;
   current_net_pay: number;
   // Flag for using calculated taxes
   use_calculated_taxes?: boolean;
+  /** What the calculator wants checked, and whether it left the state tax to be typed in. */
+  tax_notes?: string[];
+  state_tax_by_hand?: boolean;
   // YTD values
   ytd_gross_pay: number;
   ytd_federal_tax: number;

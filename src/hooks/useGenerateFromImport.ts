@@ -119,9 +119,10 @@ export function useGenerateFromImport() {
           const stateTax = emp.current_state_tax || 0;
           const socialSecurity = emp.current_social_security || 0;
           const medicare = emp.current_medicare || 0;
-          // Stubs have no line of their own for local tax, so it goes with the other deductions.
+          // Stubs have no line of their own for local tax or state programs, so they go with the other deductions.
           const localTax = emp.current_local_tax || 0;
-          const otherDeductions = (emp.current_other_deductions || 0) + localTax;
+          const statePrograms = emp.current_state_programs || 0;
+          const otherDeductions = (emp.current_other_deductions || 0) + localTax + statePrograms;
           const benefits = (emp.health_insurance || 0) + (emp.dental_insurance || 0) +
             (emp.vision_insurance || 0) + (emp.retirement_401k || 0);
 
@@ -209,7 +210,7 @@ export function useGenerateFromImport() {
               ytd_local_tax: previousYtd.ytd_local_tax + localTax,
               ytd_social_security: newYtdSS,
               ytd_medicare: newYtdMedicare,
-              ytd_other_deductions: previousYtd.ytd_other_deductions + (emp.current_other_deductions || 0) + benefits,
+              ytd_other_deductions: previousYtd.ytd_other_deductions + (emp.current_other_deductions || 0) + statePrograms + benefits,
               ytd_net_pay: newYtdNet,
               notes: `Generated from payroll import: ${data.sourceDocument}`,
             });
