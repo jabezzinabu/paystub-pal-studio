@@ -38,7 +38,7 @@ export const ALL_COLUMNS: TemplateColumn[] = [
   column('city', 'City', 'Plano'),
   SHORT_COLUMNS[2],
   column('zip_code', 'ZIP Code', '75023'),
-  column('department', 'Department', 'Cleaning'),
+  column('department', 'Department', 'Operations'),
   SHORT_COLUMNS[3],
   column('state_allowances', 'State Allowances', '0'),
   ...SHORT_COLUMNS.slice(4),

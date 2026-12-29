@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 
 const STATES = getSupportedStates();
 const FIRST_PAYDAY = { pay_period_start: '2027-01-04', pay_period_end: '2027-01-17', pay_date: '2027-01-22' };
-const COMPANY = 'Sample Cleaning Co.';
+const COMPANY = 'Sample Company';
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function StartFree({ className }: { className?: string }) {
@@ -285,7 +285,7 @@ const QUESTIONS = [
     a: 'Enter each person’s totals so far once. From then on, every payday adds to them.',
   },
   {
-    q: 'Who can see my crew’s pay?',
+    q: 'Who can see my team’s pay?',
     a: 'Only someone signed in to your company. We never ask for bank details or a full Social Security number.',
   },
   {
@@ -321,7 +321,7 @@ export default function Landing() {
               </h1>
               <p className="mt-5 max-w-lg text-lg font-medium md:text-xl">
                 For small employers. We work out the tax for you to check, and remember everyone’s yearly totals. ${MONTHLY_PRICE} a month for
-                the whole crew, with no fee per person.
+                the whole team, with no fee per person.
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <StartFree />
