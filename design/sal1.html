@@ -164,7 +164,7 @@ const s=DB.paystubs.find(x=>x.employee_id===p.id);check('saved stub',s.regular_h
 await click(/Priya Shah/);await sleep(600);
 await click(/^start the .* payday$/i);await sleep(700);check('next payday has her in again',btn(/^make 1 stub$/i).length===1);
 await click('People');await sleep(600);check('people list',/\$65,000\.00 a year/.test(text()));
-await click(/Priya Shah/);await sleep(700);check('her page',/Salary a year\s+\$65,000\.00/.test(text()));
+await click(/Priya Shah/);await sleep(700);check('her page header',/65,000.00 a year/.test(text()));await click('Details');await sleep(300);check('her details',/Salary a year\s+\$65,000\.00/.test(text()));
 await click('Edit');await sleep(600);check('edit opens on salary',field('Salary a year')?.value==='65000');
 await click('The hour');await fill('Hourly rate','31.25');await click('Save');await sleep(700);check('switch to hourly',p&&DB.employees[3].annual_salary===null&&DB.employees[3].pay_rate===31.25);
 await click('Edit');await sleep(500);await click('Salary');await fill('Salary a year','65000');await click('Save');await sleep(600);check('and back',DB.employees[3].annual_salary===65000&&DB.employees[3].pay_rate===null);
