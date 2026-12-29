@@ -138,7 +138,7 @@ export default function Onboarding() {
                 <Label htmlFor="name">Company name</Label>
                 <Input
                   id="name"
-                  placeholder="Reyes Cleaning"
+                  placeholder="Reyes &amp; Co."
                   value={formData.name}
                   onChange={(e) => updateField('name', e.target.value)}
                   required

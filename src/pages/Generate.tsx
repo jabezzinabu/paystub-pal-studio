@@ -172,7 +172,7 @@ export default function Generate() {
   if (step === 'generating') {
     return (
       <DashboardLayout>
-        <PageTitle title="Making the stubs">Saving your crew and drawing each PDF.</PageTitle>
+        <PageTitle title="Making the stubs">Saving your team and drawing each PDF.</PageTitle>
         <Progress value={progress} className="max-w-md" />
       </DashboardLayout>
     );
@@ -195,7 +195,7 @@ export default function Generate() {
           <input id="file-input" type="file" accept=".xlsx,.csv" onChange={handleFileInput} className="sr-only" />
         </label>
         <p className="mt-5">
-          Need the spreadsheet? <Link to="/template" className="font-semibold text-pen hover:underline">Get it here</Link>, blank or with your crew already filled in.
+          Need the spreadsheet? <Link to="/template" className="font-semibold text-pen hover:underline">Get it here</Link>, blank or with your team already filled in.
         </p>
       </DashboardLayout>
     );
