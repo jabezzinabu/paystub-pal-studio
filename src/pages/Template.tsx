@@ -25,7 +25,7 @@ export default function Template() {
         <Button size="lg" variant="outline" onClick={() => downloadTemplate(ALL_COLUMNS)}><Download /> Every column</Button>
       </div>
       <p className="mt-3 text-muted-foreground">
-        The short one is enough for hourly pay. Use every column for commission, insurance or taxes you type in yourself.{' '}
+        The short one is enough for hourly pay. Use every column for salaries, commission, insurance or taxes you type in yourself.{' '}
         <button type="button" className="font-semibold text-pen hover:underline" onClick={() => downloadTemplate(ALL_COLUMNS, [], 'csv')}>Get it as a CSV file</button>
       </p>
 

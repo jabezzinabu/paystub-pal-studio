@@ -26,3 +26,28 @@ export function HoursBox({ id, name, value, placeholder = '0', onChange, onFocus
     </div>
   );
 }
+
+interface SalaryBoxProps {
+  id: string;
+  /** Whose salary this is. */
+  name: string;
+  value: string;
+  /** Their share of the year's salary, paid when nothing is typed. */
+  usual: number;
+  onChange: (salary: string) => void;
+  onFocus?: () => void;
+}
+
+/** This check's salary. It pays the usual amount unless another one is typed, and 0 leaves them out. */
+export function SalaryBox({ id, name, value, usual, onChange, onFocus }: SalaryBoxProps) {
+  return (
+    <div className="flex items-center rounded-xl border border-input bg-background px-3 focus-within:ring-2 focus-within:ring-ring">
+      <span className="text-lg text-muted-foreground" aria-hidden>$</span>
+      <input
+        id={id} aria-label={`Salary this check for ${name}`} type="number" inputMode="decimal" min={0} step="0.01" placeholder={usual.toFixed(2)}
+        className="h-11 w-[7.5rem] bg-transparent text-center text-lg font-bold text-pen outline-none [appearance:textfield] placeholder:text-pen sm:w-32 [&::-webkit-inner-spin-button]:appearance-none"
+        value={value} onFocus={onFocus} onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}

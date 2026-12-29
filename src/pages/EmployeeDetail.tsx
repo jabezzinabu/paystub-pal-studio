@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { parsePayDate } from '@/lib/taxTables';
 import { usePaystubs } from '@/hooks/usePaystubs';
 import { useYtdTotals } from '@/hooks/useYtdTotals';
+import { payText } from '@/components/PaperStub';
 
 export default function EmployeeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -148,7 +149,7 @@ export default function EmployeeDetail() {
               {employee.first_name} {employee.last_name}
             </h1>
             <p className="text-muted-foreground mt-1">
-              {[employee.job_title, employee.department].filter(Boolean).join(', ') || (employee.pay_rate ? `${formatCurrency(employee.pay_rate)} an hour` : 'Add their hourly rate with Edit')}
+              {[employee.job_title, employee.department].filter(Boolean).join(', ') || (employee.pay_rate || employee.annual_salary ? payText(employee) : 'Add their pay with Edit')}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -241,8 +242,8 @@ export default function EmployeeDetail() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Hourly rate</span>
-                    <span>{formatCurrency(employee.pay_rate)}</span>
+                    <span className="text-muted-foreground">{employee.annual_salary ? 'Salary a year' : 'Hourly rate'}</span>
+                    <span>{formatCurrency(employee.annual_salary || employee.pay_rate)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Paid</span>

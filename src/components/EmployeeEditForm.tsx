@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PaidBy } from "@/components/PaidBy";
 import type { Employee } from "@/hooks/useEmployees";
 
 interface EmployeeEditFormProps {
@@ -27,7 +28,9 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
     city: employee.city || '',
     state: employee.state || '',
     zip_code: employee.zip_code || '',
+    paid_by: employee.annual_salary ? 'year' : 'hour',
     pay_rate: employee.pay_rate?.toString() || '',
+    annual_salary: employee.annual_salary?.toString() || '',
     pay_frequency: employee.pay_frequency || 'bi-weekly',
     filing_status: employee.filing_status || 'single',
     federal_allowances: employee.federal_allowances?.toString() || '0',
@@ -55,7 +58,8 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
       city: formData.city || null,
       state: formData.state || null,
       zip_code: formData.zip_code || null,
-      pay_rate: formData.pay_rate ? parseFloat(formData.pay_rate) : null,
+      pay_rate: formData.paid_by === 'hour' && formData.pay_rate ? parseFloat(formData.pay_rate) : null,
+      annual_salary: formData.paid_by === 'year' && formData.annual_salary ? parseFloat(formData.annual_salary) : null,
       pay_frequency: formData.pay_frequency as Employee['pay_frequency'],
       filing_status: formData.filing_status as Employee['filing_status'],
       federal_allowances: formData.federal_allowances ? parseInt(formData.federal_allowances) : 0,
@@ -157,15 +161,17 @@ export function EmployeeEditForm({ employee, onSubmit, onCancel, isLoading }: Em
               />
             </div>
           </div>
+          <PaidBy value={formData.paid_by} onChange={(value) => handleChange('paid_by', value)} />
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="pay_rate">Hourly rate</Label>
+              <Label htmlFor="pay">{formData.paid_by === 'year' ? 'Salary a year' : 'Hourly rate'}</Label>
               <Input
-                id="pay_rate"
+                id="pay"
                 type="number"
+                min="0.01"
                 step="0.01"
-                value={formData.pay_rate}
-                onChange={(e) => handleChange('pay_rate', e.target.value)}
+                value={formData.paid_by === 'year' ? formData.annual_salary : formData.pay_rate}
+                onChange={(e) => handleChange(formData.paid_by === 'year' ? 'annual_salary' : 'pay_rate', e.target.value)}
               />
             </div>
             <div className="space-y-2">

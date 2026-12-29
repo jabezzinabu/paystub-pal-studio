@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileSpreadsheet, Loader2, UserPlus } from 'lucide-react';
 import { AddPerson } from '@/components/AddPerson';
-import { HoursBox } from '@/components/HoursBox';
+import { HoursBox, SalaryBox } from '@/components/HoursBox';
 import { DashboardLayout } from '@/components/layouts/DashboardLayout';
-import { PaperStub, Rolling, money, shortDate } from '@/components/PaperStub';
+import { PaperStub, Rolling, money, payText, shortDate } from '@/components/PaperStub';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,7 +16,7 @@ import { useMakeStubs } from '@/hooks/useMakeStubs';
 import { fetchYtdHistory, usePaystubs } from '@/hooks/usePaystubs';
 import { useToast } from '@/hooks/use-toast';
 import {
-  BLANK_ENTRY, firstPeriod, frequencyFor, nextPeriod, paydayRow, periodProblem, stubFigures, usualOvertimeRate,
+  BLANK_ENTRY, firstPeriod, frequencyFor, nextPeriod, paydayRow, periodProblem, salaryFor, stubFigures, usualOvertimeRate,
   type PaydayEntry, type Period,
 } from '@/lib/payday';
 import { payTotals } from '@/lib/payrollSheet';
@@ -66,7 +66,7 @@ function FirstTime({ onAdd, companyName }: { onAdd: () => void; companyName: str
       <div className="flex flex-col justify-center px-4 py-10 md:px-8 md:py-16">
         <h1>Who do you pay?</h1>
         <p className="mt-4 max-w-lg text-lg text-muted-foreground">
-          Add each person once: their name, hourly rate and state. After that, a payday is just typing in the hours.
+          Add each person once: their name, pay and state. After that, a payday is just typing in the hours. Salaries fill in by themselves.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button size="lg" onClick={onAdd}><UserPlus /> Add your first person</Button>
@@ -116,18 +116,21 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
     enabled: !!company && !problem,
   });
 
-  const entryOf = (id: string) => entries[id] || BLANK_ENTRY;
+  // Someone on a salary is paid without typing anything, so not again once they have a stub for this payday
+  const blankFor = (id: string) => (!making && !made && stubs?.some((stub) => stub.employee_id === id && stub.pay_date === period.pay_date)
+    ? { ...BLANK_ENTRY, salary: '0' } : BLANK_ENTRY);
+  const entryOf = (id: string) => entries[id] || blankFor(id);
   const type = (id: string, field: keyof PaydayEntry, value: string) => {
-    setEntries((now) => ({ ...now, [id]: { ...(now[id] || BLANK_ENTRY), [field]: value } }));
+    setEntries((now) => ({ ...now, [id]: { ...(now[id] || blankFor(id)), [field]: value } }));
     setPicked(id);
   };
 
   // Everyone is worked out the same way as an uploaded spreadsheet
   const checked = useMemo(() => {
-    const rows = crew.map((person, index) => paydayRow(person, entries[person.id] || BLANK_ENTRY, period, index));
+    const rows = crew.map((person, index) => paydayRow(person, entryOf(person.id), period, index));
     if (problem || !history) return { rows, errors: [], notes: [] };
     return workOutTaxes(rows, crew.map((person) => ({ ...person, employee_id_number: person.id })), history);
-  }, [crew, entries, period, history, problem]);
+  }, [crew, entries, period, history, problem, stubs, making]);
 
   const people = crew.map((person, index) => {
     const row = checked.rows[index];
@@ -136,7 +139,9 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
     return {
       person, row,
       paid: gross > 0,
-      error: gross > 0 ? checked.errors.find((error) => error.row === index) : undefined,
+      error: person.annual_salary && row.overtime_hours > 0 && row.overtime_rate === 0
+        ? { row: index, field: 'overtime_rate', message: 'Type their overtime rate. It depends on the hours their salary covers.' }
+        : gross > 0 ? checked.errors.find((error) => error.row === index) : undefined,
       figures: stubFigures(row, earlier),
       soFar: earlier.reduce((last, point) => (point.date > last.date ? point : last), { date: '', ytd_gross_pay: 0 }).ytd_gross_pay,
       lastHours: stubs?.find((stub) => stub.employee_id === person.id)?.regular_hours,
@@ -152,7 +157,7 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
     .filter(({ names }) => names.length > 0);
   const frequency = problem ? null : frequencyFor(period, crew[0]);
   const showDates = datesOpen || !frequency;
-  const lastHours = people.filter((one) => one.lastHours && !entryOf(one.person.id).hours);
+  const lastHours = people.filter((one) => one.lastHours && !one.person.annual_salary && !entryOf(one.person.id).hours);
 
   const make = async () => {
     setMaking(true);
@@ -269,21 +274,26 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
                     <button type="button" className="min-h-11 text-left leading-snug" aria-pressed={isOpen} onClick={() => setPicked(person.id)}>
                       <span className="block truncate text-lg font-bold">{person.first_name} {person.last_name}</span>
                       <span className="text-sm text-muted-foreground">
-                        {person.pay_rate ? `${money(person.pay_rate)} an hour` : 'No hourly rate yet'}
+                        {payText(person)}
                         {soFar > 0 && `, ${money(soFar)} this year`}
                       </span>
                     </button>
-                    <HoursBox
+                    {person.annual_salary ? (
+                      <SalaryBox
+                        id={`salary-${person.id}`} name={`${person.first_name} ${person.last_name}`} value={entry.salary}
+                        usual={salaryFor(person.annual_salary, row.pay_frequency)} onFocus={() => setPicked(person.id)} onChange={(salary) => type(person.id, 'salary', salary)}
+                      />
+                    ) : <HoursBox
                       id={`hours-${person.id}`} name={`${person.first_name} ${person.last_name}`} value={entry.hours}
                       placeholder={before ? String(before) : '0'} onFocus={() => setPicked(person.id)} onChange={(hours) => type(person.id, 'hours', hours)}
-                    />
+                    />}
                     <div className="col-span-2 flex justify-between text-lg font-bold sm:col-span-1 sm:block sm:text-right">
                       <span className="text-base font-normal text-muted-foreground sm:hidden">Take-home</span>
                       {error || !isPaid ? <span className="font-normal text-muted-foreground">{error ? 'Not yet' : money(0)}</span> : <Rolling value={payTotals(row).netPay} />}
                     </div>
                   </div>
-                  {isOpen && !person.pay_rate && (
-                    <p className="mt-2 text-sm">Add their hourly rate on <Link className="font-semibold text-pen hover:underline" to={`/employees/${person.id}`}>their page</Link> first.</p>
+                  {isOpen && !person.pay_rate && !person.annual_salary && (
+                    <p className="mt-2 text-sm">Add their pay on <Link className="font-semibold text-pen hover:underline" to={`/employees/${person.id}`}>their page</Link> first.</p>
                   )}
                   {error && <p className="mt-2 text-sm text-destructive">{error.message}</p>}
                   {(error?.field === 'state_tax' || (isOpen && entry.state_tax !== '')) && (
@@ -301,7 +311,7 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
                             <Label htmlFor={`${field}-${person.id}`}>{name}</Label>
                             <Input
                               id={`${field}-${person.id}`} type="number" inputMode="decimal" min={0} step="any" className="font-bold text-pen"
-                              placeholder={field === 'overtime_rate' ? usualOvertimeRate(person.pay_rate).toFixed(2) : field === 'state_programs' ? row.state_programs?.toFixed(2) : '0'}
+                              placeholder={field === 'overtime_rate' && !person.annual_salary ? usualOvertimeRate(person.pay_rate).toFixed(2) : field === 'state_programs' ? row.state_programs?.toFixed(2) : '0'}
                               value={entry[field]} onChange={(e) => type(person.id, field, e.target.value)}
                             />
                           </div>

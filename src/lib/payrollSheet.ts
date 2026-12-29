@@ -11,7 +11,7 @@ const REQUIRED_AMOUNTS = ['regular_hours', 'regular_rate'] as const;
 /** Left blank, these are worked out by sheetTaxes.ts. */
 export const TAX_FIELDS = ['federal_tax', 'state_tax', 'social_security', 'medicare'] as const;
 const OPTIONAL_AMOUNTS = [
-  'overtime_hours', 'overtime_rate', 'bonus', 'commission', 'health_insurance',
+  'salary', 'overtime_hours', 'overtime_rate', 'bonus', 'commission', 'health_insurance',
   'dental_insurance', 'vision_insurance', 'retirement_401k', 'other_deductions',
 ] as const;
 const YTD_FIELDS = [
@@ -60,6 +60,7 @@ const FIELD_MAP: Record<string, string> = {
   'ssn last 4': 'ssn_last_four',
   'address line 1': 'address_line1',
   'hourly rate': 'regular_rate',
+  'salary this check': 'salary',
   '401(k)': 'retirement_401k',
 };
 
@@ -138,10 +139,12 @@ export function readSheet(cells: unknown[][]): { rows: SheetRow[]; errors: Valid
       fail('filing_status', 'Filing status must be Single, Married filing jointly, Married filing separately or Head of household');
     }
 
+    // Someone on a salary has no hours or rate to give
+    const salaried = Number(toAmount(raw('salary'))) > 0;
     const keepBlank: readonly string[] = [...TAX_FIELDS, 'state_programs', 'state_allowances', ...YTD_FIELDS];
     [...REQUIRED_AMOUNTS, ...OPTIONAL_AMOUNTS, ...keepBlank].forEach((field) => {
       const value = toAmount(raw(field));
-      const required = (REQUIRED_AMOUNTS as readonly string[]).includes(field);
+      const required = !salaried && (REQUIRED_AMOUNTS as readonly string[]).includes(field);
       if (value === null && required) {
         fail(field, `Missing required field: ${label(field)}. Enter 0 if there is none`);
       } else if (Number.isNaN(value)) {
@@ -150,6 +153,9 @@ export function readSheet(cells: unknown[][]): { rows: SheetRow[]; errors: Valid
       row[field] = value === null || Number.isNaN(value) ? (keepBlank.includes(field) ? null : 0) : value;
     });
 
+    if (salaried && Number(row.regular_hours) > 0 && Number(row.regular_rate) > 0) {
+      fail('salary', 'Give hours and a rate or a salary, not both');
+    }
     if (Number(row.overtime_hours) > 0 && !row.overtime_rate) {
       fail('overtime_rate', 'Overtime hours need an overtime rate');
     }
@@ -160,7 +166,7 @@ export function readSheet(cells: unknown[][]): { rows: SheetRow[]; errors: Valid
 }
 
 export function payTotals(row: SheetRow) {
-  const regularPay = cents(row.regular_hours * row.regular_rate);
+  const regularPay = cents(row.regular_hours * row.regular_rate + row.salary);
   const overtimePay = cents(row.overtime_hours * row.overtime_rate);
   const grossPay = cents(regularPay + overtimePay + row.bonus + row.commission);
   const totalDeductions = cents(

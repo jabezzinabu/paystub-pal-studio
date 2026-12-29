@@ -4,6 +4,9 @@ import { parsePayDate } from '@/lib/taxTables';
 
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 export const money = (amount: number | null | undefined) => dollars.format(amount || 0);
+/** How someone is paid, in a few words. */
+export const payText = (person: { pay_rate: number | null; annual_salary: number | null }) =>
+  person.annual_salary ? `${money(person.annual_salary)} a year` : person.pay_rate ? `${money(person.pay_rate)} an hour` : 'No pay rate yet';
 export const shortDate = (date: string) =>
   parsePayDate(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
@@ -60,7 +63,7 @@ export function PaperStub({ printKey, name, company, figures: stub, sample, stat
     { label: 'Gross pay', now: stub.gross_pay, year: stub.ytd_gross_pay, always: true },
     { label: 'Taxes', now: stub.total_deductions, year, always: true },
   ] : [
-    { label: `${stub.regular_hours} hours at ${money(stub.regular_rate)}`, now: stub.regular_pay, always: true },
+    { label: stub.regular_hours === 0 && stub.regular_pay > 0 ? 'Salary' : `${stub.regular_hours} hours at ${money(stub.regular_rate)}`, now: stub.regular_pay, always: true },
     { label: `${stub.overtime_hours} overtime at ${money(stub.overtime_rate)}`, now: stub.overtime_pay },
     { label: 'Bonus', now: stub.bonus },
     { label: 'Commission', now: stub.commission },

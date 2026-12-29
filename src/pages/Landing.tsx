@@ -261,7 +261,7 @@ function Price() {
 }
 
 const FOR_YOU = [
-  'You pay hourly staff yourself',
+  'You pay your staff yourself, by the hour or on a salary',
   'You or your bookkeeper already send in the payroll taxes',
   'Everyone needs a proper stub, every payday',
 ];
@@ -279,6 +279,10 @@ const QUESTIONS = [
   {
     q: 'Does it file or pay my payroll taxes?',
     a: 'No. It works out what to take from each check and makes the stubs. You or your bookkeeper still send the money to the IRS and your state, and file the returns and W-2s.',
+  },
+  {
+    q: 'Does it work for people on a salary?',
+    a: 'Yes. Type their yearly salary once, and every payday fills in that check’s share. You only type hours for the people paid by the hour.',
   },
   {
     q: 'What if I’ve already paid people this year?',

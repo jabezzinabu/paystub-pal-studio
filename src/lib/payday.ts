@@ -15,6 +15,7 @@ export interface PaydayPerson {
   last_name: string;
   state: string | null;
   pay_rate: number | null;
+  annual_salary: number | null;
   pay_frequency: PayFrequency | null;
   filing_status: FilingStatus | null;
   state_allowances: number | null;
@@ -23,6 +24,8 @@ export interface PaydayPerson {
 /** What someone types for one person. Text, so a box can be empty. */
 export interface PaydayEntry {
   hours: string;
+  /** Salary for this check, when it isn't the usual share of the year's. */
+  salary: string;
   overtime_hours: string;
   overtime_rate: string;
   bonus: string;
@@ -34,7 +37,7 @@ export interface PaydayEntry {
 }
 
 export const BLANK_ENTRY: PaydayEntry = {
-  hours: '', overtime_hours: '', overtime_rate: '', bonus: '',
+  hours: '', salary: '', overtime_hours: '', overtime_rate: '', bonus: '',
   health_insurance: '', retirement_401k: '', other_deductions: '', state_tax: '', state_programs: '',
 };
 
@@ -91,11 +94,23 @@ const amount = (text: string) => {
   return Number.isFinite(value) ? Math.max(0, value) : 0;
 };
 
+const CHECKS_A_YEAR: Record<PayFrequency, number> = { weekly: 52, 'bi-weekly': 26, 'semi-monthly': 24, monthly: 12 };
+
+/** One check's share of a yearly salary. 0 when it isn't clear how often they're paid. */
+export const salaryFor = (annual: number | null, frequency: PayFrequency | null) =>
+  annual && frequency ? cents(annual / CHECKS_A_YEAR[frequency]) : 0;
+
+/** The other way round, for a salary first seen on a spreadsheet. */
+export const yearlySalary = (perCheck: number, frequency: PayFrequency | null) =>
+  perCheck > 0 && frequency ? cents(perCheck * CHECKS_A_YEAR[frequency]) : null;
+
 export const usualOvertimeRate = (rate: number | null) => cents((rate || 0) * 1.5);
 
 /** Taxes are left blank for sheetTaxes.ts, apart from a state tax typed in. */
 export function paydayRow(person: PaydayPerson, entry: PaydayEntry, period: Period, rowNumber: number): SheetRow {
   const overtimeHours = amount(entry.overtime_hours);
+  const frequency = frequencyFor(period, person);
+  const salaried = !!person.annual_salary;
   return {
     row_number: rowNumber,
     ...period,
@@ -105,13 +120,14 @@ export function paydayRow(person: PaydayPerson, entry: PaydayEntry, period: Peri
     last_name: person.last_name,
     email: '', ssn_last_four: '', address_line1: '', city: '', zip_code: '', department: '',
     state: person.state || '',
-    pay_frequency: frequencyFor(period, person),
+    pay_frequency: frequency,
     filing_status: person.filing_status,
     state_allowances: person.state_allowances,
-    regular_hours: amount(entry.hours),
-    regular_rate: person.pay_rate || 0,
+    regular_hours: salaried ? 0 : amount(entry.hours),
+    regular_rate: salaried ? 0 : person.pay_rate || 0,
+    salary: !salaried ? 0 : entry.salary.trim() === '' ? salaryFor(person.annual_salary, frequency) : amount(entry.salary),
     overtime_hours: overtimeHours,
-    overtime_rate: overtimeHours === 0 ? 0 : amount(entry.overtime_rate) || usualOvertimeRate(person.pay_rate),
+    overtime_rate: overtimeHours === 0 ? 0 : amount(entry.overtime_rate) || (salaried ? 0 : usualOvertimeRate(person.pay_rate)),
     bonus: amount(entry.bonus),
     commission: 0,
     health_insurance: amount(entry.health_insurance),
