@@ -4,8 +4,8 @@ import { fetchYtdHistory, useCreatePaystubs, usePaystubs } from './usePaystubs';
 import { useGeneratePdf } from './useGeneratePdf';
 import { findPerson, type SheetRow, type ValidationError } from '@/lib/payrollSheet';
 import { requirePlan } from '@/lib/billing';
-import { stubFigures } from '@/lib/payday';
-import { anyNeedTaxes, workOutTaxes, type TaxNote } from '@/lib/sheetTaxes';
+import { stubFigures, yearlySalary } from '@/lib/payday';
+import { anyNeedTaxes, frequencyFromDates, workOutTaxes, type TaxNote } from '@/lib/sheetTaxes';
 
 /** Checks and makes a payday's stubs, wherever its rows came from. */
 export function useMakeStubs() {
@@ -61,6 +61,7 @@ export function useMakeStubs() {
       zip_code: row.zip_code || null,
       department: row.department || null,
       pay_rate: row.regular_rate || null,
+      annual_salary: yearlySalary(row.salary, row.pay_frequency ?? frequencyFromDates(row.pay_period_start, row.pay_period_end)),
       // Only when given: a new employee otherwise gets the usual defaults
       ...(row.pay_frequency && { pay_frequency: row.pay_frequency }),
       ...(row.filing_status && { filing_status: row.filing_status }),

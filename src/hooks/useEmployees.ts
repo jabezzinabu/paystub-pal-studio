@@ -19,7 +19,9 @@ export interface Employee {
   ssn_last_four: string | null;
   department: string | null;
   job_title: string | null;
+  /** By the hour. Someone with a yearly salary goes by that instead. */
   pay_rate: number | null;
+  annual_salary: number | null;
   pay_frequency: 'weekly' | 'bi-weekly' | 'semi-monthly' | 'monthly' | null;
   filing_status: 'single' | 'married_filing_jointly' | 'married_filing_separately' | 'head_of_household' | null;
   federal_allowances: number | null;
@@ -78,7 +80,7 @@ export function useCreateEmployee() {
 type SheetEmployee = Pick<Employee,
   'employee_id_number' | 'first_name' | 'last_name' | 'email' | 'ssn_last_four' | 'address_line1' |
   'city' | 'state' | 'zip_code' | 'department' | 'pay_rate'
-> & Partial<Pick<Employee, 'pay_frequency' | 'filing_status' | 'state_allowances'>>;
+> & Partial<Pick<Employee, 'annual_salary' | 'pay_frequency' | 'filing_status' | 'state_allowances'>>;
 
 /** Updates the employees already on file and adds the rest. Answers in the order it was given. */
 export function useSaveEmployees() {
@@ -100,7 +102,8 @@ export function useSaveEmployees() {
         const match = existing[findPerson(person, existing)];
         if (match) {
           // A blank cell never wipes what's already on file
-          const filled = Object.fromEntries(Object.entries(person).filter(([, value]) => value !== null)) as TablesUpdate<'employees'>;
+          // One check's salary can be unusual, so it never changes the yearly one
+          const filled = Object.fromEntries(Object.entries(person).filter(([field, value]) => value !== null && field !== 'annual_salary')) as TablesUpdate<'employees'>;
           const { error } = await supabase.from('employees').update(filled).eq('id', match.id);
           if (error) throw error;
           saved.push({ id: match.id });

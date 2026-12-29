@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { UserPlus } from 'lucide-react';
 import { AddPerson } from '@/components/AddPerson';
 import { DashboardLayout, PageTitle } from '@/components/layouts/DashboardLayout';
-import { money } from '@/components/PaperStub';
+import { money, payText } from '@/components/PaperStub';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -62,7 +62,7 @@ export default function Employees() {
           </>
         )}
       >
-        Everyone you pay, and what they’ve earned this year so far. Open someone to change their rate or enter totals from before.
+        Everyone you pay, and what they’ve earned this year so far. Open someone to change their pay or enter totals from before.
       </PageTitle>
 
       {isLoading ? (
@@ -76,7 +76,7 @@ export default function Employees() {
                 <span className="min-w-0">
                   <span className="block truncate text-lg font-bold">{person.first_name} {person.last_name}</span>
                   <span className="text-sm text-muted-foreground">
-                    {[person.pay_rate ? `${money(person.pay_rate)} an hour` : 'No hourly rate yet', person.state, person.department].filter(Boolean).join(', ')}
+                    {[payText(person), person.state, person.department].filter(Boolean).join(', ')}
                     {person.is_active === false && ', off payday'}
                   </span>
                 </span>

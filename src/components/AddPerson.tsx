@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useCreateEmployee, type Employee } from '@/hooks/useEmployees';
+import { PaidBy } from '@/components/PaidBy';
 import { useToast } from '@/hooks/use-toast';
 import { getSupportedStates } from '@/lib/taxCalculator';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,7 @@ interface AddPersonProps {
 export function AddPerson({ open, onOpenChange, usualState }: AddPersonProps) {
   const createEmployee = useCreateEmployee();
   const { toast } = useToast();
-  const blank = { first_name: '', last_name: '', pay_rate: '', state: usualState || '', filing_status: 'single' };
+  const blank = { first_name: '', last_name: '', paid_by: 'hour', pay: '', state: usualState || '', filing_status: 'single' };
   const [form, setForm] = useState(blank);
   const [added, setAdded] = useState<string[]>([]);
   const set = (field: keyof typeof blank) => (value: string) => setForm((now) => ({ ...now, [field]: value }));
@@ -50,7 +51,8 @@ export function AddPerson({ open, onOpenChange, usualState }: AddPersonProps) {
       await createEmployee.mutateAsync({
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim(),
-        pay_rate: Number(form.pay_rate),
+        pay_rate: form.paid_by === 'hour' ? Number(form.pay) : null,
+        annual_salary: form.paid_by === 'year' ? Number(form.pay) : null,
         state: form.state,
         filing_status: form.filing_status as Employee['filing_status'],
         pay_frequency: 'bi-weekly',
@@ -61,7 +63,7 @@ export function AddPerson({ open, onOpenChange, usualState }: AddPersonProps) {
         ssn_last_four: null, department: null, job_title: null, hire_date: null,
       });
       setAdded((names) => [...names, form.first_name.trim()]);
-      setForm({ ...blank, state: form.state });
+      setForm({ ...blank, state: form.state, paid_by: form.paid_by });
       document.getElementById('person-first')?.focus();
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'They weren’t added', description: error.message });
@@ -87,9 +89,10 @@ export function AddPerson({ open, onOpenChange, usualState }: AddPersonProps) {
               <Label htmlFor="person-last">Last name</Label>
               <Input id="person-last" required value={form.last_name} onChange={(e) => set('last_name')(e.target.value)} />
             </div>
+            <div className="col-span-2"><PaidBy value={form.paid_by} onChange={set('paid_by')} /></div>
             <div className="space-y-1.5">
-              <Label htmlFor="person-rate">Hourly rate</Label>
-              <Input id="person-rate" type="number" inputMode="decimal" min="0.01" step="0.01" required placeholder="22.00" value={form.pay_rate} onChange={(e) => set('pay_rate')(e.target.value)} />
+              <Label htmlFor="person-pay">{form.paid_by === 'year' ? 'Salary a year' : 'Hourly rate'}</Label>
+              <Input id="person-pay" type="number" inputMode="decimal" min="0.01" step="0.01" required placeholder={form.paid_by === 'year' ? '52000' : '22.00'} value={form.pay} onChange={(e) => set('pay')(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="person-state">Works in</Label>

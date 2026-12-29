@@ -1,6 +1,8 @@
 // The payroll spreadsheet: blank, or already filled in with the crew for the next payday.
 import * as XLSX from 'xlsx';
-import { nextPeriod, type Period } from './payday';
+import { nextPeriod, salaryFor, type Period } from './payday';
+import { frequencyFromDates } from './sheetTaxes';
+import type { PayFrequency } from './taxTables';
 
 export interface TemplateColumn {
   field: string;
@@ -28,6 +30,8 @@ export const SHORT_COLUMNS: TemplateColumn[] = [
   column('overtime_rate', 'Overtime Rate', '33.00'),
 ];
 
+const SALARY = column('salary', 'Salary This Check', '2000.00');
+
 /** Everything the app can read. */
 export const ALL_COLUMNS: TemplateColumn[] = [
   column('employee_id_number', 'Employee ID', '101'),
@@ -41,7 +45,9 @@ export const ALL_COLUMNS: TemplateColumn[] = [
   column('department', 'Department', 'Operations'),
   SHORT_COLUMNS[3],
   column('state_allowances', 'State Allowances', '0'),
-  ...SHORT_COLUMNS.slice(4),
+  ...SHORT_COLUMNS.slice(4, 10),
+  SALARY,
+  ...SHORT_COLUMNS.slice(10),
   column('bonus', 'Bonus', '100.00'),
   column('commission', 'Commission', '0'),
   column('federal_tax', 'Federal Tax'),
@@ -62,6 +68,7 @@ export const ALL_COLUMNS: TemplateColumn[] = [
 ];
 
 export const TAX_TIPS = [
+  'For someone on a salary, leave Regular Hours and Hourly Rate blank and put this check’s share in Salary This Check.',
   'Leave Federal Tax, State Tax, State Programs, Social Security and Medicare blank and the app works them out. An amount you type always stays, so enter 0 if there is none.',
   'State tax follows the State column. If someone works in a different state from where they live, type in their state tax.',
   'State tax is worked out for 2027 pay dates only. Type it in for Connecticut, Hawaii and Maryland.',
@@ -77,8 +84,9 @@ export interface CrewMember {
   last_name: string;
   state: string | null;
   filing_status: string | null;
-  pay_frequency: string | null;
+  pay_frequency: PayFrequency | null;
   pay_rate: number | null;
+  annual_salary: number | null;
   is_active: boolean | null;
 }
 
@@ -95,6 +103,7 @@ export function crewRows(columns: TemplateColumn[], crew: CrewMember[], stubs: L
   // Everyone gets the same dates, moved on from the most recent payday
   const latest = stubs.reduce<LastStub | null>((last, stub) => (!last || stub.pay_date > last.pay_date ? stub : last), null);
   const period = latest && nextPeriod(latest);
+  const usual = period && frequencyFromDates(period.pay_period_start, period.pay_period_end);
   return crew.filter((person) => person.is_active !== false).map((person) => {
     const own = stubs.filter((stub) => stub.employee_id === person.id)
       .reduce<LastStub | null>((last, stub) => (!last || stub.pay_date > last.pay_date ? stub : last), null);
@@ -105,7 +114,8 @@ export function crewRows(columns: TemplateColumn[], crew: CrewMember[], stubs: L
       state: person.state || '',
       filing_status: words(person.filing_status),
       pay_frequency: words(person.pay_frequency),
-      regular_rate: person.pay_rate ? person.pay_rate.toFixed(2) : '',
+      regular_rate: person.pay_rate && !person.annual_salary ? person.pay_rate.toFixed(2) : '',
+      salary: salaryFor(person.annual_salary, usual || person.pay_frequency).toFixed(2).replace(/^0\.00$/, ''),
       overtime_rate: own && own.overtime_rate > 0 ? own.overtime_rate.toFixed(2) : '',
       pay_period_start: period?.pay_period_start || '',
       pay_period_end: period?.pay_period_end || '',
@@ -149,8 +159,12 @@ export function downloadTemplate(columns: TemplateColumn[], rows: string[][] = [
   XLSX.writeFile(book, `${name}.xlsx`);
 }
 
-/** The short sheet with the crew on it, plus the ID column when anyone has an ID. */
+/** The short sheet with the crew on it, plus the ID and salary columns when anyone needs them. */
 export function downloadCrewSheet(crew: CrewMember[], stubs: LastStub[]) {
-  const columns = crew.some((person) => person.employee_id_number) ? [ALL_COLUMNS[0], ...SHORT_COLUMNS] : SHORT_COLUMNS;
+  const columns = [
+    ...(crew.some((person) => person.employee_id_number) ? [ALL_COLUMNS[0]] : []),
+    ...SHORT_COLUMNS,
+    ...(crew.some((person) => person.annual_salary) ? [SALARY] : []),
+  ];
   downloadTemplate(columns, crewRows(columns, crew, stubs));
 }

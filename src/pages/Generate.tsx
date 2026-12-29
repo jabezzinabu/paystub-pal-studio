@@ -257,8 +257,8 @@ export default function Generate() {
                 <tr key={index} className="border-b [&>td]:py-3 [&>td]:pl-5">
                   <td className="!pl-0 text-left font-bold">{row.first_name} {row.last_name}</td>
                   <td className="text-left text-muted-foreground">{row.pay_period_start} to {row.pay_period_end}</td>
-                  <td>{row.regular_hours}{row.overtime_hours > 0 && ` + ${row.overtime_hours}`}</td>
-                  <td>{money(row.regular_rate)}</td>
+                  <td>{row.salary > 0 ? 'Salary' : row.regular_hours}{row.overtime_hours > 0 && ` + ${row.overtime_hours}`}</td>
+                  <td>{money(row.salary || row.regular_rate)}</td>
                   <td>{money(grossPay)}</td>
                   {workedOut && TAX_COLUMNS.map(([field]) => <td key={field}>{money(row[field])}</td>)}
                   <td className="font-bold">{money(netPay)}</td>
