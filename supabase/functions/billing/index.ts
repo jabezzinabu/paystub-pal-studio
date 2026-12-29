@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // Starts, changes and checks a company's monthly plan. Cards are only ever typed on Stripe's own pages.
-// Needs the STRIPE_SECRET_KEY secret.
+// Needs the Stripe key as a secret. It was saved as Stripe_secret_key, and secret names are case-sensitive.
 
 const MONTHLY_PRICE = 19; // Keep in step with src/lib/plan.ts
 const APP_URL = "https://paystubbuddy.com";
@@ -112,7 +112,7 @@ serve(async (req) => {
     if (!["start", "manage", "refresh"].includes(action)) return reply(400, { error: "Unknown request" });
 
     const { data: settings } = await db.from("billing_settings").select("is_on").maybeSingle();
-    const key = Deno.env.get("STRIPE_SECRET_KEY");
+    const key = (Deno.env.get("STRIPE_SECRET_KEY") || Deno.env.get("Stripe_secret_key"))?.trim();
     if (!settings?.is_on || !key) return reply(409, { error: "The monthly plan isn’t open yet. You haven’t been charged." });
     const stripe = connect(key);
 
