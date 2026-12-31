@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { TaxesDue } from '@/components/TaxesDue';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileSpreadsheet, Loader2, UserPlus } from 'lucide-react';
@@ -200,6 +201,7 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
               {next ? `Start the ${shortDate(next.pay_date)} payday` : 'Start another payday'}
             </Button>
           </div>
+          {mine.length === made.ids.length && <TaxesDue stubs={mine} />}
           {mine.map((stub) => (
             <button
               key={stub.id} type="button" aria-pressed={stub === open} onClick={() => setPicked(stub.employee_id)}

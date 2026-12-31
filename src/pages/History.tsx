@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Download, Loader2 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { PaperStub, money, shortDate } from '@/components/PaperStub';
+import { TaxesDue } from '@/components/TaxesDue';
 import { Button } from '@/components/ui/button';
 import { useCompany } from '@/hooks/useCompany';
 import { useDownloadPdf } from '@/hooks/useDownloadPdf';
@@ -64,6 +65,7 @@ export default function History() {
                   <span>{stub.employees.first_name} {stub.employees.last_name}</span><span>{money(stub.net_pay)}</span>
                 </button>
               ))}
+              <TaxesDue stubs={group} />
               <Button
                 variant="outline" className="mb-2 mt-4" disabled={downloadZip.isPending}
                 onClick={() => downloadZip.mutate(group.map((stub) => stub.id), { onError: failed })}
