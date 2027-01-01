@@ -22,13 +22,18 @@ interface AddPersonProps {
   onOpenChange: (open: boolean) => void;
   /** The company's state, since most people work where the company is. */
   usualState?: string | null;
+  /** A name already said out loud, so it isn't typed twice. */
+  usualName?: string;
+  /** Given when only one person is being added. The box closes after them. */
+  onAdded?: (person: { id: string; first_name: string; last_name: string }) => void;
 }
 
 /** Only what a paycheck needs. The rest can be added on the person's own page. */
-export function AddPerson({ open, onOpenChange, usualState }: AddPersonProps) {
+export function AddPerson({ open, onOpenChange, usualState, usualName = '', onAdded }: AddPersonProps) {
   const createEmployee = useCreateEmployee();
   const { toast } = useToast();
-  const blank = { first_name: '', last_name: '', paid_by: 'hour', pay: '', state: usualState || '', filing_status: 'single' };
+  const [usualFirst, ...usualLast] = usualName.trim().split(/\s+/);
+  const blank = { first_name: usualFirst, last_name: usualLast.join(' '), paid_by: 'hour', pay: '', state: usualState || '', filing_status: 'single' };
   const [form, setForm] = useState(blank);
   const [added, setAdded] = useState<string[]>([]);
   const set = (field: keyof typeof blank) => (value: string) => setForm((now) => ({ ...now, [field]: value }));
@@ -48,7 +53,7 @@ export function AddPerson({ open, onOpenChange, usualState }: AddPersonProps) {
       return;
     }
     try {
-      await createEmployee.mutateAsync({
+      const person = await createEmployee.mutateAsync({
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim(),
         pay_rate: form.paid_by === 'hour' ? Number(form.pay) : null,
@@ -62,6 +67,11 @@ export function AddPerson({ open, onOpenChange, usualState }: AddPersonProps) {
         employee_id_number: null, email: null, address_line1: null, address_line2: null, city: null, zip_code: null,
         ssn_last_four: null, department: null, job_title: null, hire_date: null,
       });
+      if (onAdded) {
+        onAdded(person);
+        close(false);
+        return;
+      }
       setAdded((names) => [...names, form.first_name.trim()]);
       setForm({ ...blank, state: form.state, paid_by: form.paid_by });
       document.getElementById('person-first')?.focus();

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { TaxesDue } from '@/components/TaxesDue';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Download, FileSpreadsheet, Loader2, UserPlus } from 'lucide-react';
+import { Download, FileSpreadsheet, Loader2, Mic, UserPlus } from 'lucide-react';
 import { AddPerson } from '@/components/AddPerson';
 import { HoursBox, SalaryBox } from '@/components/HoursBox';
 import { DashboardLayout } from '@/components/layouts/DashboardLayout';
@@ -71,6 +71,7 @@ function FirstTime({ onAdd, companyName }: { onAdd: () => void; companyName: str
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button size="lg" onClick={onAdd}><UserPlus /> Add your first person</Button>
+          <Button size="lg" variant="outline" asChild><Link to="/say"><Mic /> Say it instead</Link></Button>
           <Button size="lg" variant="outline" asChild><Link to="/generate"><FileSpreadsheet /> Upload a spreadsheet</Link></Button>
         </div>
         <p className="mt-6 max-w-lg text-muted-foreground">
@@ -250,7 +251,8 @@ function Crew({ crew, companyName, lastPeriod, onAdd }: CrewProps) {
           </p>
           {historyFailed && <p className="mt-2 text-sm text-destructive">Earlier paydays didn’t load. Reload the page before you make stubs.</p>}
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 md:mt-6">
+          <Button variant="outline" className="mt-5" asChild><Link to="/say"><Mic /> Say it instead, contractors too</Link></Button>
+          <div className="mt-2 flex flex-wrap items-center gap-x-5">
             {lastHours.length > 0 && (
               <button type="button" className="h-11 font-semibold text-pen hover:underline" onClick={() => setEntries((now) => ({
                 ...now,
