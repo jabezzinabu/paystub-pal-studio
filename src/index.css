@@ -159,6 +159,32 @@
   }
 }
 
+/* Printing a payment record prints only the record */
+@media print {
+  body:has(.print-me) * {
+    visibility: hidden;
+  }
+
+  body:has(.print-me) :is(.print-me, .print-me *) {
+    visibility: visible;
+  }
+
+  .print-me {
+    position: absolute;
+    inset: 0 auto auto 0;
+  }
+
+  .print-me .slot {
+    display: none;
+  }
+
+  .print-me .stub {
+    filter: none;
+    animation: none;
+    clip-path: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

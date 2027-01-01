@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { UserPlus } from 'lucide-react';
 import { AddPerson } from '@/components/AddPerson';
+import { ContractorList } from '@/components/ContractorList';
 import { DashboardLayout, PageTitle } from '@/components/layouts/DashboardLayout';
 import { money, payText } from '@/components/PaperStub';
 import {
@@ -106,6 +107,8 @@ export default function Employees() {
         <Link className="flex h-11 items-center font-semibold text-pen hover:underline" to="/generate">Upload a spreadsheet</Link>
         <Link className="flex h-11 items-center font-semibold text-pen hover:underline" to="/import">Bring in totals from an old PDF</Link>
       </p>
+
+      <ContractorList />
 
       <AddPerson open={adding} onOpenChange={setAdding} usualState={company?.state} />
 

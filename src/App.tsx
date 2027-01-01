@@ -8,6 +8,8 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Onboarding from "./pages/Onboarding";
 import Payday from "./pages/Payday";
+import SayPayday from "./pages/SayPayday";
+import ContractorDetail from "./pages/ContractorDetail";
 import Template from "./pages/Template";
 import Generate from "./pages/Generate";
 import Employees from "./pages/Employees";
@@ -33,6 +35,8 @@ const App = () => (
             <Route path="/auth" element={<Auth />} />
             <Route path="/onboarding" element={<Onboarding />} />
             <Route path="/dashboard" element={<Payday />} />
+            <Route path="/say" element={<SayPayday />} />
+            <Route path="/contractors/:id" element={<ContractorDetail />} />
             <Route path="/template" element={<Template />} />
             <Route path="/generate" element={<Generate />} />
             <Route path="/employees" element={<Employees />} />

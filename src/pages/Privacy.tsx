@@ -22,6 +22,7 @@ export default function Privacy() {
           <li>Your name and email, so you can sign in</li>
           <li>Your company’s name, address and, if you enter it, its EIN, to print on stubs</li>
           <li>What you enter about employees: names, pay, hours, deductions and, if you add them, email, address and the last four digits of a Social Security number</li>
+          <li>The contractors you pay, if you enter them: names, amounts, how you paid, the job, and whether you have their W-9. We don’t keep the W-9 itself</li>
           <li>The stubs you make</li>
         </ul>
 
@@ -34,14 +35,15 @@ export default function Privacy() {
           <li>Google signs you in, if you choose Continue with Google</li>
           <li>Stripe takes the payment, if you start a monthly plan. It gets your email and card details. We never see your card number</li>
           <li>If you import old stubs from a PDF, the file is sent through Lovable to a Google AI model that reads it. Spreadsheets are read in your own browser and aren’t sent to AI</li>
+          <li>If you say a payday out loud, your browser turns your speech into text. Some browsers send the sound to their maker to do that, such as Google for Chrome or Apple for Safari. We never get the recording. The words are sorted into a payday in your own browser and aren’t sent to AI</li>
         </ul>
 
         <h2>Who can open it</h2>
-        <p>Only someone signed in to your company account can open its employees and stubs.</p>
+        <p>Only someone signed in to your company account can open its employees, contractors and stubs.</p>
 
         <h2>Removing your information</h2>
         <p>
-          You can delete employees in the app, and their stubs go with them.
+          You can delete employees in the app, and their stubs go with them. Deleting a contractor deletes their payments too.
           {SUPPORT_EMAIL && (
             <> To remove stubs or your whole account, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Please
             don’t send pay records or Social Security numbers by email.</>
